@@ -41,6 +41,17 @@ abstract class StateMixin {
                                 b.hi().z()));
     }
 
+    // Renderers may compare cached face shapes directly, bypassing Block.shouldRenderFace.
+    @Inject(method = "getFaceOcclusionShape", at = @At("HEAD"), cancellable = true)
+    private void curvemeow$occlusion(
+            BlockGetter level,
+            BlockPos pos,
+            Direction side,
+            CallbackInfoReturnable<VoxelShape> result) {
+        if (Cells.matching(level, pos, (BlockState) (Object) this) != null)
+            result.setReturnValue(Shapes.empty());
+    }
+
     @Inject(method = "getLightBlock", at = @At("HEAD"), cancellable = true)
     private void curvemeow$light(
             BlockGetter level, BlockPos p, CallbackInfoReturnable<Integer> result) {
