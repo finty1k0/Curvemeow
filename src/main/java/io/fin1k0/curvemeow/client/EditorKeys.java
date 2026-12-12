@@ -43,7 +43,7 @@ final class EditorKeys {
                         CONTEXT,
                         InputConstants.Type.KEYSYM,
                         code,
-                        "CurveMeow");
+                        "key.categories.curvemeow");
         e.register(key);
         BINDINGS.put(code, key);
     }

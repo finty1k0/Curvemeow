@@ -1,8 +1,13 @@
 package io.fin1k0.curvemeow.client;
 
 import static io.fin1k0.curvemeow.client.Editor.*;
+import static io.fin1k0.curvemeow.client.Labels.*;
 
+import static org.lwjgl.glfw.GLFW.*;
+
+import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
+import io.fin1k0.curvemeow.forge.Messages;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.templates.*;
 
@@ -43,9 +48,7 @@ final class Panel extends Screen {
                                         lastName = name.getValue().strip();
                                         fn.run();
                                     } catch (Exception e) {
-                                        message =
-                                                io.fin1k0.curvemeow.forge.Messages.failure(e)
-                                                        .getString();
+                                        message = Messages.failure(e).getString();
                                     }
                                 })
                         .bounds(left + col * 100, top + row * 22, 98, 20)
@@ -62,11 +65,11 @@ final class Panel extends Screen {
             library.save(lastName, current(), recipe, id.equals(confirm));
         } catch (FileAlreadyExistsException e) {
             confirm = id;
-            message = "已有同名文件，再按一次覆盖";
+            message = tr("panel.overwrite");
             return;
         }
         confirm = "";
-        message = "已保存 " + lastName + ".mpd";
+        message = tr("panel.saved", lastName);
     }
 
     protected void init() {
@@ -74,25 +77,31 @@ final class Panel extends Screen {
         top = height / 2 - 72;
         name =
                 addRenderableWidget(
-                        new EditBox(font, left + 2, top + 89, 193, 18, Component.literal("模板名")));
+                        new EditBox(
+                                font,
+                                left + 2,
+                                top + 89,
+                                193,
+                                18,
+                                Component.literal(tr("panel.name"))));
         name.setMaxLength(48);
         name.setValue(lastName);
-        btn(0, 0, "切削 CUT", () -> mode(Draft.Mode.CUT));
-        btn(1, 0, "补料 ADD", () -> mode(Draft.Mode.ADD));
-        btn(2, 0, "开放面 SHEET", () -> mode(Draft.Mode.SHEET));
+        btn(0, 0, tr("mode.cut"), () -> mode(Draft.Mode.CUT));
+        btn(1, 0, tr("mode.add"), () -> mode(Draft.Mode.ADD));
+        btn(2, 0, tr("mode.sheet"), () -> mode(Draft.Mode.SHEET));
         btn(
                 0,
                 1,
-                draft.corners == 3 ? "三角面" : "四边面",
+                draft.corners == 3 ? tr("panel.triangle") : tr("panel.quad"),
                 () -> {
-                    if (!draft.points.isEmpty()) throw new IllegalArgumentException("请先撤回当前点列");
+                    if (!draft.points.isEmpty()) throw new Problem("panel.points");
                     draft.corners = 7 - draft.corners;
                     rebuildWidgets();
                 });
         btn(
                 1,
                 1,
-                draft.curved ? "二次曲面" : "平面",
+                draft.curved ? tr("panel.curve") : tr("panel.flat"),
                 () -> {
                     draft.toggleCurve();
                     rebuildWidgets();
@@ -100,10 +109,10 @@ final class Panel extends Screen {
         btn(
                 2,
                 1,
-                draft.multi() ? "跨格 ✓" : "单格",
+                draft.multi() ? tr("panel.multi") : tr("panel.single"),
                 () -> {
                     if (!draft.points.isEmpty() || !draft.faces.isEmpty())
-                        throw new IllegalArgumentException("先清空草稿");
+                        throw new Problem("panel.empty");
                     reset();
                     draft.across = !draft.across;
                     if (draft.across) draft.curved = true;
@@ -112,7 +121,7 @@ final class Panel extends Screen {
         btn(
                 0,
                 2,
-                "网格 1/" + draft.grid,
+                tr("panel.grid", draft.grid),
                 () -> {
                     draft.changeGrid(1);
                     rebuildWidgets();
@@ -120,7 +129,7 @@ final class Panel extends Screen {
         btn(
                 1,
                 2,
-                "贴面 " + (draft.project ? "开" : "关"),
+                tr("panel.project", toggle(draft.project)),
                 () -> {
                     draft.project = !draft.project;
                     rebuildWidgets();
@@ -128,16 +137,16 @@ final class Panel extends Screen {
         btn(
                 2,
                 2,
-                "重组 / 编辑源面",
+                tr("panel.reopen"),
                 () -> {
                     reopen();
                     enter();
                 });
-        btn(0, 3, "文本 / 剪贴板", () -> mc.setScreen(new TextPanel()));
+        btn(0, 3, tr("panel.text"), () -> mc.setScreen(new TextPanel()));
         btn(
                 1,
                 3,
-                "预置斜坡",
+                tr("panel.ramp"),
                 () -> {
                     var patch =
                             Form.patch(
@@ -152,7 +161,7 @@ final class Panel extends Screen {
         btn(
                 2,
                 3,
-                "恢复完整方块",
+                tr("panel.restore"),
                 () -> {
                     restore();
                     enter();
@@ -160,19 +169,19 @@ final class Panel extends Screen {
         btn(
                 2,
                 4,
-                "下一模板 ›",
+                tr("panel.next"),
                 () -> {
                     var names = library.list();
-                    if (names.isEmpty()) throw new IllegalArgumentException("尚未保存模板");
+                    if (names.isEmpty()) throw new Problem("panel.no_templates");
                     lastName = names.get((names.indexOf(lastName) + 1) % names.size());
                     name.setValue(lastName);
                 });
-        btn(0, 5, "保存切法", () -> save(true));
-        btn(1, 5, "保存形状", () -> save(false));
+        btn(0, 5, tr("panel.recipe"), () -> save(true));
+        btn(1, 5, tr("panel.shape"), () -> save(false));
         btn(
                 2,
                 5,
-                "应用模板",
+                tr("panel.apply"),
                 () -> {
                     var t = library.load(lastName);
                     apply(
@@ -183,7 +192,7 @@ final class Panel extends Screen {
         btn(
                 0,
                 6,
-                "旋转 " + (rotation + 1) + "/24",
+                tr("panel.rotation", rotation + 1),
                 () -> {
                     rotation = (rotation + 1) % 24;
                     rebuildWidgets();
@@ -191,7 +200,7 @@ final class Panel extends Screen {
         btn(
                 1,
                 6,
-                "镜像 " + (mirror ? "开" : "关"),
+                tr("panel.mirror", toggle(mirror)),
                 () -> {
                     mirror = !mirror;
                     rebuildWidgets();
@@ -199,7 +208,7 @@ final class Panel extends Screen {
         btn(
                 2,
                 6,
-                "撤销上次提交",
+                tr("panel.undo"),
                 () -> {
                     send(true);
                     enter();
@@ -207,7 +216,7 @@ final class Panel extends Screen {
         btn(
                 0,
                 7,
-                "退出工具",
+                tr("panel.exit"),
                 () -> {
                     stop();
                     enter();
@@ -215,12 +224,12 @@ final class Panel extends Screen {
         btn(
                 1,
                 7,
-                "清空草稿",
+                tr("panel.clear"),
                 () -> {
                     reset();
                     enter();
                 });
-        btn(2, 7, "继续编辑", this::enter);
+        btn(2, 7, tr("panel.resume"), this::enter);
     }
 
     private void mode(Draft.Mode mode) {
@@ -235,12 +244,21 @@ final class Panel extends Screen {
     public void render(GuiGraphics g, int x, int y, float delta) {
         renderBackground(g);
         g.fill(left - 6, top - 30, left + 304, top + 195, 0xcb0b1920);
-        g.drawString(font, "CurveMeow   /   " + draft.mode, left, top - 24, 0x76f2cf);
-        g.drawString(font, "右键选点 / 确认面    N 插值点    Tab 预览    Enter 提交", left, top - 12, 0xccdee6);
+        g.drawString(font, "CurveMeow   /   " + modeName(draft.mode), left, top - 24, 0x76f2cf);
+        g.drawString(
+                font,
+                tr(
+                        "panel.keys",
+                        EditorKeys.label(GLFW_KEY_N),
+                        EditorKeys.label(GLFW_KEY_TAB),
+                        EditorKeys.label(GLFW_KEY_ENTER)),
+                left,
+                top - 12,
+                0xccdee6);
         super.render(g, x, y, delta);
         g.drawString(
                 font,
-                font.plainSubstrByWidth(message.isEmpty() ? "模板按名称保存 · 应用前可预览" : message, 296),
+                font.plainSubstrByWidth(message.isEmpty() ? tr("panel.info") : message, 296),
                 left,
                 top + 180,
                 0xffcf83);

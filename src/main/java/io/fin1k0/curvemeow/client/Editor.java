@@ -1,9 +1,13 @@
 package io.fin1k0.curvemeow.client;
 
+import static io.fin1k0.curvemeow.client.Labels.*;
+
 import static org.lwjgl.glfw.GLFW.*;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.Messages;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.sync.*;
 import io.fin1k0.curvemeow.templates.*;
@@ -35,7 +39,8 @@ public final class Editor {
             String payload,
             List<Wire.Target> versions,
             Map<BlockPos, Mesh> meshes,
-            String label) {}
+            boolean removal,
+            Component label) {}
 
     static void say(String message) {
         if (mc.player != null)
@@ -46,7 +51,7 @@ public final class Editor {
         try {
             fn.run();
         } catch (RuntimeException e) {
-            say(io.fin1k0.curvemeow.forge.Messages.failure(e).getString());
+            say(Messages.failure(e).getString());
         }
     }
 
@@ -112,7 +117,7 @@ public final class Editor {
 
     static BlockPos lock() {
         if (target == null) {
-            if (hover == null) throw new IllegalArgumentException("请瞄准石头或橡木木板");
+            if (hover == null) throw new Problem("draft.aim");
             target = hover;
             original = Edits.target(mc.level, target);
         }
@@ -143,12 +148,12 @@ public final class Editor {
         if (preview != null || pending != null) return;
         lock();
         draft.select();
-        if (draft.active == null && draft.points.isEmpty()) say("面片已加入 · Tab 预览，或继续建面");
+        if (draft.active == null && draft.points.isEmpty())
+            say(tr("draft.added", EditorKeys.label(GLFW_KEY_TAB)));
     }
 
     static void cycle() {
-        if (draft.active != null || !draft.points.isEmpty())
-            throw new IllegalArgumentException("请右键确认当前面");
+        if (draft.active != null || !draft.points.isEmpty()) throw new Problem("draft.finish");
         if (draft.multi()) {
             split();
             return;
@@ -171,13 +176,13 @@ public final class Editor {
                         payload,
                         List.of(original),
                         Map.of(target, choice.region()),
-                        (add ? "增加" : "移除")
-                                + " "
-                                + (selected + 1)
-                                + "/"
-                                + choices.size()
-                                + " · "
-                                + String.format(Locale.ROOT, "%.5f 格³", choice.region().volume()));
+                        !add,
+                        Messages.text(
+                                "preview.region",
+                                Messages.text(add ? "preview.add" : "preview.cut"),
+                                selected + 1,
+                                choices.size(),
+                                String.format(Locale.ROOT, "%.5f", choice.region().volume())));
     }
 
     static void apply(Mpd.Template t) {
@@ -188,23 +193,31 @@ public final class Editor {
                         Mpd.template(t.design(), t.recipe()),
                         List.of(original),
                         Map.of(target, next.shape().mesh()),
-                        t.recipe() ? "重放 " + t.design().history().size() + " 步" : "替换形状并清空历史");
+                        false,
+                        t.recipe()
+                                ? Messages.text("preview.recipe", t.design().history().size())
+                                : Messages.text("preview.shape"));
     }
 
     static void restore() {
         lock();
         preview =
                 new Preview(
-                        "reset", "", List.of(original), Map.of(target, Mesh.CUBE), "恢复完整方块并清空历史");
+                        "reset",
+                        "",
+                        List.of(original),
+                        Map.of(target, Mesh.CUBE),
+                        false,
+                        Messages.text("preview.reset"));
     }
 
     static void reopen() {
         var form = current().shape();
-        if (form.parts().isEmpty()) throw new IllegalArgumentException("没有可编辑的插值面");
+        if (form.parts().isEmpty()) throw new Problem("draft.no_face");
         Form.Part part = form.parts().get(0);
         BlockPos at = target;
         if (part.delta() == null) {
-            if (form.mesh().solid()) throw new IllegalArgumentException("实体请通过切法继续编辑");
+            if (form.mesh().solid()) throw new Problem("draft.recipe");
             reset();
             hover = at;
             lock();
@@ -213,14 +226,14 @@ public final class Editor {
             draft.reopen(part.face());
             return;
         }
-        if (form.mesh().solid()) throw new IllegalArgumentException("已切补实体请用切法继续编辑");
+        if (form.mesh().solid()) throw new Problem("draft.recipe");
         BlockPos anchor = at.subtract(Edits.pos(part.delta()));
         Map<V, Form> group = new LinkedHashMap<>();
         Map<BlockPos, Form> collected = new LinkedHashMap<>();
         for (V delta : Fragments.split(part.face()).keySet()) {
             BlockPos p = anchor.offset(Edits.pos(delta));
             Form f = Edits.current(mc.level, p).shape();
-            if (f.parts().isEmpty()) throw new IllegalArgumentException("缺片 " + p.toShortString());
+            if (f.parts().isEmpty()) throw new Problem("draft.missing", p.toShortString());
             group.put(delta, f);
             collected.put(p, f);
         }
@@ -235,7 +248,7 @@ public final class Editor {
     }
 
     static void split() {
-        if (draft.faces.size() != 1) throw new IllegalArgumentException("跨格需要一张曲面");
+        if (draft.faces.size() != 1) throw new Problem("draft.multi");
         Face f = draft.faces.get(0);
         if (f.minDiv() == 1) f = Face.of(f.nodes(), true);
         V anchor = f.nodes().stream().filter(Objects::nonNull).reduce(V::min).orElseThrow().floor();
@@ -249,7 +262,7 @@ public final class Editor {
         for (var entry : pieces.entrySet()) {
             BlockPos pos = target.offset(Edits.pos(anchor.plus(entry.getKey())));
             if (!Cells.allowed(mc.level.getBlockState(pos).getBlock()))
-                throw new IllegalArgumentException("需要石头或木板 " + pos.toShortString());
+                throw new Problem("edit.material", pos.toShortString());
             if (pos.equals(target)) representative = entry.getValue();
             if (surface) drawing.put(pos, entry.getValue().mesh());
             else
@@ -263,7 +276,7 @@ public final class Editor {
                                 .region());
             versions.put(pos, pos.equals(target) ? original : Edits.target(mc.level, pos));
         }
-        if (representative == null) throw new IllegalArgumentException("曲面必须经过首格");
+        if (representative == null) throw new Problem("draft.anchor");
         old.keySet()
                 .forEach(
                         p -> {
@@ -281,18 +294,19 @@ public final class Editor {
                         Mpd.template(new Design(representative, List.of()), false),
                         ordered,
                         drawing,
+                        !surface && !add,
                         surface
-                                ? "跨格覆盖 " + drawing.size() + " 格并清空历史"
-                                : (add ? "增加" : "移除")
-                                        + " · "
-                                        + drawing.size()
-                                        + " 格 / "
-                                        + (selected + 1));
+                                ? Messages.text("preview.multi", drawing.size())
+                                : Messages.text(
+                                        "preview.batch",
+                                        Messages.text(add ? "preview.add" : "preview.cut"),
+                                        drawing.size(),
+                                        selected + 1));
     }
 
     static void send(boolean back) {
         if (pending != null) return;
-        if (!back && preview == null) throw new IllegalArgumentException("先用 Tab 选择区域");
+        if (!back && preview == null) throw new Problem("draft.select");
         var id = UUID.randomUUID();
         Wire.send(
                 new Wire.Request(

@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.client;
 
 import static io.fin1k0.curvemeow.client.Editor.*;
 import static io.fin1k0.curvemeow.client.EditorKeys.label;
+import static io.fin1k0.curvemeow.client.Labels.*;
 
 import static org.lwjgl.glfw.GLFW.*;
 
@@ -24,7 +25,8 @@ import java.util.*;
 
 @Mod.EventBusSubscriber(modid = "curvemeow", value = Dist.CLIENT)
 public final class Tool {
-    static final KeyMapping PANEL = new KeyMapping("key.curvemeow.open", GLFW_KEY_K, "CurveMeow");
+    static final KeyMapping PANEL =
+            new KeyMapping("key.curvemeow.open", GLFW_KEY_K, "key.categories.curvemeow");
 
     @Mod.EventBusSubscriber(
             modid = "curvemeow",
@@ -45,7 +47,7 @@ public final class Tool {
         while (PANEL.consumeClick()) {
             if (mc.player == null || mc.screen != null) continue;
             if (!mc.player.isCreative()) {
-                say("请先进入创造模式");
+                say(tr("hud.creative"));
                 continue;
             }
             enabled = true;
@@ -87,50 +89,45 @@ public final class Tool {
         if (!enabled || mc.screen != null || mc.options.hideGui) return;
         var gui = e.getGuiGraphics();
         var lines = new ArrayList<String>();
+        var mode = modeName(draft.mode);
         lines.add(
                 "CurveMeow   ·   "
-                        + (draft.multi() ? "跨格 " : "")
-                        + draft.mode
+                        + (draft.multi() ? tr("hud.multi", mode) : mode)
                         + "   /   "
                         + (draft.corners == 3 ? "TRI" : "QUAD")
                         + (draft.curved ? (draft.corners == 3 ? 6 : 9) : draft.corners)
                         + "   /   1:"
                         + draft.grid);
         if (preview != null) {
-            lines.add(preview.label());
-            lines.add(label(GLFW_KEY_TAB) + " 切换   " + label(GLFW_KEY_ENTER) + " 提交   Esc 返回");
+            lines.add(preview.label().getString());
+            lines.add(tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
         } else {
             lines.add(
-                    (target == null ? "瞄准" : target.toShortString())
+                    (target == null ? tr("hud.aim") : target.toShortString())
                             + "    "
                             + (draft.cursor == null ? "—" : xyz(draft.cursor)));
+            String lock =
+                    draft.locked()
+                            ? tr(
+                                    "hud.lock",
+                                    axis(draft.axes.get(0)),
+                                    axis(draft.axes.get(1)),
+                                    axis(draft.axes.get(2)))
+                            : tr("hud.free");
             lines.add(
-                    (draft.locked()
-                                    ? "锁定  →"
-                                            + axis(draft.axes.get(0))
-                                            + "  ↑"
-                                            + axis(draft.axes.get(1))
-                                            + "  ⇧↑"
-                                            + axis(draft.axes.get(2))
-                                    : "自由")
-                            + "   面 "
-                            + draft.faces.size()
-                            + "   点 "
-                            + draft.points.size()
-                            + "/"
-                            + draft.corners);
+                    tr("hud.points", lock, draft.faces.size(), draft.points.size(), draft.corners));
             lines.add(
                     draft.active != null
-                            ? label(GLFW_KEY_N) + " 切换插值点   " + label(GLFW_KEY_C) + " 平曲   右键确认面"
-                            : "右键选点   方向键移动   " + label(GLFW_KEY_TAB) + " 预览");
+                            ? tr("hud.node", label(GLFW_KEY_N), label(GLFW_KEY_C))
+                            : tr("hud.pick", label(GLFW_KEY_TAB)));
         }
         lines.add(
                 pending == null
-                        ? PANEL.getTranslatedKeyMessage().getString()
-                                + " 面板     Ctrl+"
-                                + label(GLFW_KEY_Z)
-                                + " 撤销     Esc 返回"
-                        : "等待服务端确认…");
+                        ? tr(
+                                "hud.panel",
+                                PANEL.getTranslatedKeyMessage().getString(),
+                                label(GLFW_KEY_Z))
+                        : tr("hud.wait"));
         int y = 8;
         for (String line : lines) {
             gui.fill(6, y - 2, 16 + mc.font.width(line), y + 10, 0xb0111b25);
@@ -157,7 +154,7 @@ public final class Tool {
             out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             var pose = e.getPoseStack().last();
             if (preview != null) {
-                int color = preview.label().startsWith("移除") ? 0xffff795b : 0xff57f4c5;
+                int color = preview.removal() ? 0xffff795b : 0xff57f4c5;
                 preview.meshes()
                         .forEach(
                                 (p, m) -> {
@@ -189,7 +186,7 @@ public final class Tool {
             draw(out);
             if (preview != null) {
                 out.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-                int fill = preview.label().startsWith("移除") ? 0x32ff694b : 0x3232edcf;
+                int fill = preview.removal() ? 0x32ff694b : 0x3232edcf;
                 preview.meshes()
                         .forEach(
                                 (p, m) -> {

@@ -1,7 +1,9 @@
 package io.fin1k0.curvemeow.client;
 
 import static io.fin1k0.curvemeow.client.Editor.*;
+import static io.fin1k0.curvemeow.client.Labels.*;
 
+import io.fin1k0.curvemeow.forge.Messages;
 import io.fin1k0.curvemeow.templates.*;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,7 +16,7 @@ final class TextPanel extends Screen {
     private EditBox thickness;
     private boolean solid;
     private String migration;
-    private String status = "粘贴 MPD 或 LDraw 3 / 4 行 · 裸面厚度使用定点单位";
+    private String status = tr("text.hint");
 
     TextPanel() {
         super(Component.literal("CurveMeow · MPD"));
@@ -28,9 +30,7 @@ final class TextPanel extends Screen {
                                     try {
                                         fn.run();
                                     } catch (RuntimeException e) {
-                                        status =
-                                                io.fin1k0.curvemeow.forge.Messages.failure(e)
-                                                        .getString();
+                                        status = Messages.failure(e).getString();
                                     }
                                 })
                         .bounds(10 + i * (width - 18) / 5, height - 26, (width - 18) / 5 - 2, 20)
@@ -54,30 +54,37 @@ final class TextPanel extends Screen {
         text.setValue(prior);
         thickness =
                 addRenderableWidget(
-                        new EditBox(font, width - 76, 7, 64, 17, Component.literal("厚度")));
+                        new EditBox(
+                                font,
+                                width - 76,
+                                7,
+                                64,
+                                17,
+                                Component.literal(tr("text.thickness"))));
         thickness.setValue("0");
         addRenderableWidget(
                 Button.builder(
-                                Component.literal(solid ? "SOLID" : "SURFACE"),
+                                Messages.text(solid ? "text.solid" : "text.surface"),
                                 b -> {
                                     solid = !solid;
-                                    b.setMessage(Component.literal(solid ? "SOLID" : "SURFACE"));
+                                    b.setMessage(
+                                            Messages.text(solid ? "text.solid" : "text.surface"));
                                 })
                         .bounds(width - 210, 6, 78, 19)
                         .build());
-        button(0, "读取剪贴板", () -> text.setValue(mc.keyboardHandler.getClipboard()));
+        button(0, tr("text.paste"), () -> text.setValue(mc.keyboardHandler.getClipboard()));
         button(
                 1,
-                "导出当前形状",
+                tr("text.copy"),
                 () -> {
                     String data = Mpd.template(current(), false);
                     text.setValue(data);
                     mc.keyboardHandler.setClipboard(data);
-                    status = "已复制形状 MPD";
+                    status = tr("text.copied");
                 });
         button(
                 2,
-                "预览导入",
+                tr("text.preview"),
                 () -> {
                     apply(
                             Library.paste(
@@ -88,20 +95,20 @@ final class TextPanel extends Screen {
                 });
         button(
                 3,
-                "迁移副本",
+                tr("text.migrate"),
                 () -> {
                     if (!text.getValue().equals(migration)) {
                         migration = text.getValue();
-                        status = "再按一次确认 · 曲面只保留网格，开放面双面碰撞，原文件不变";
+                        status = tr("text.confirm");
                         return;
                     }
                     String migrated = Legacy.migrate(migration);
                     Mpd.read(migrated);
                     text.setValue(migrated);
                     migration = null;
-                    status = "已生成 v3 文本副本，预览后再提交";
+                    status = tr("text.migrated");
                 });
-        button(4, "返回", this::onClose);
+        button(4, tr("text.back"), this::onClose);
         setInitialFocus(text);
     }
 
@@ -115,7 +122,7 @@ final class TextPanel extends Screen {
         renderBackground(g);
         super.render(g, x, y, delta);
         g.drawString(font, "CurveMeow", 10, 12, 0x76f2cf);
-        g.drawString(font, "厚度 q", width - 120, 12, 0xffffff);
+        g.drawString(font, tr("text.q"), width - 120, 12, 0xffffff);
         g.drawString(font, font.plainSubstrByWidth(status, width - 20), 10, height - 39, 0xffcf83);
     }
 }
