@@ -21,7 +21,16 @@ public final class Surgery {
             var region = new Mesh(choice.region.triangles(), true, 0);
             if (add && region.volume() + base.mesh().volume() > 1.00000001) continue;
             if (choice.cover.isEmpty()) {
-                choices.add(new Choice(new Form(solid, base.parts()), region, choice.seed, false));
+                choices.add(
+                        new Choice(
+                                new Form(
+                                        solid,
+                                        base.parts().stream()
+                                                .filter(p -> kept.containsAll(p.triangles()))
+                                                .toList()),
+                                region,
+                                choice.seed,
+                                false));
                 continue;
             }
             var cover = choice.cover;
@@ -94,9 +103,9 @@ public final class Surgery {
             List<Tri> cover = orient(boundary, cap);
             boundary.addAll(cover);
             if (boundary.stream().mapToDouble(Tri::signedVolume).sum() <= 1e-14) continue;
-            Body region = new Body(boundary);
             List<Tri> kept = new ArrayList<>(sides.get(1 - i));
-            kept.addAll(rest);
+            distribute(rest, boundary, kept, add);
+            Body region = new Body(boundary);
             kept.addAll(add ? cover : flip(cover));
             Body solid = new Body(kept);
             V seed = seed(region);
@@ -110,10 +119,37 @@ public final class Surgery {
     private static List<Result> cavity(Body base, List<Tri> cap, boolean add) {
         if (add) throw new Problem("geometry.join");
         if (cap.stream().mapToDouble(Tri::signedVolume).sum() < 0) cap = flip(cap);
-        Body removed = new Body(cap);
-        var ts = new ArrayList<>(base.triangles());
+        var ts = new ArrayList<Tri>();
+        var region = new ArrayList<>(cap);
+        distribute(base.triangles(), region, ts, false);
+        Body removed = new Body(region);
         ts.addAll(flip(cap));
         return List.of(new Result(new Body(ts), removed, seed(removed), false, List.of()));
+    }
+
+    // Whole shells that the seam never touched include both disconnected objects and
+    // cavity walls. A closed component belongs to one side, unless it intersects the
+    // patch, which the resulting Body topology checks reject.
+    private static void distribute(
+            Collection<Tri> untouched, List<Tri> region, List<Tri> kept, boolean add) {
+        if (untouched.isEmpty()) return;
+        var surface = List.copyOf(region);
+        var byEdge = index(List.copyOf(untouched));
+        var remaining = new LinkedHashSet<>(untouched);
+        while (!remaining.isEmpty()) {
+            Tri first = remaining.iterator().next();
+            boolean inside = Mesh.contains(surface, first.center());
+            if (inside && add) throw new Problem("geometry.join");
+            var dest = inside ? region : kept;
+            var queue = new ArrayDeque<Tri>();
+            queue.add(first);
+            while (!queue.isEmpty()) {
+                var t = queue.remove();
+                if (!remaining.remove(t)) continue;
+                dest.add(t);
+                for (var edge : edges(t)) queue.addAll(byEdge.get(edge.key()));
+            }
+        }
     }
 
     private static V seed(Body region) {
