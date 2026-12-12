@@ -82,9 +82,28 @@ public record Face(List<V> nodes,int minDiv){
             for(int i=4;i<9;i++)deviations+=point(i).minus(flat.point(i)).len();
             if(deviations<=.0038&&point(0).plus(point(2)).equals(point(1).plus(point(3))))bound=Math.min(bound,deviations*1.25*4);
         }
-        while(bound/(n*n)>4093.0/V.S)n*=2;
+        while(bound/(n*n)>4093.0/V.S){
+            if(n>=8&&n<=64&&bounded(n,bound))break;
+            n*=2;
+        }
         if(n>64)throw new IllegalArgumentException("超过最大细分 64");
         return n;
+    }
+    // Sample a nested grid. The Hessian bound covers the remaining distance between samples.
+    private boolean bounded(int n,double bound){
+        double limit=4093.0/V.S-bound/(16*n*n);
+        if(limit<=0||corners()!=4)return false;
+        double h=1.0/n;
+        for(int i=0;i<n;i++)for(int j=0;j<n;j++){
+            double u=i*h,v=j*h;
+            V a=eval(u,v),b=eval(u+h,v),c=eval(u+h,v+h),d=eval(u,v+h);
+            for(int x=0;x<=4;x++)for(int y=0;y<=4;y++){
+                double r=x*.25,s=y*.25;
+                V flat=a.mul(1-Math.max(r,s)).plus(c.mul(Math.min(r,s))).plus((r>s?b:d).mul(Math.abs(r-s)));
+                if(eval(u+h*r,v+h*s).minus(flat).sq()>limit*limit)return false;
+            }
+        }
+        return true;
     }
     private static V control(V a,V m,V b){return m.mul(2).minus(a.plus(b).mul(.5));}
     public List<Tri> tessellate(int n){
