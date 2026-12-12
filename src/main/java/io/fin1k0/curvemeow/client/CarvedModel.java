@@ -36,7 +36,8 @@ public final class CarvedModel extends BakedModelWrapper<BakedModel> {
 
     @SubscribeEvent
     public static void bake(ModelEvent.ModifyBakingResult event) {
-        for (Block b : List.of(Blocks.STONE, Blocks.OAK_PLANKS)) {
+        for (Block b : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            if (!Cells.eligible(b)) continue;
             var key =
                     net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(
                             b.defaultBlockState());

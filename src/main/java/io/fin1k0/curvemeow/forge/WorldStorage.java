@@ -65,7 +65,7 @@ public final class WorldStorage {
         cells.epoch(key, UUID.randomUUID().getLeastSignificantBits());
         try {
             var region = Region.at(Edits.dim(l), pos.getMinBlockX(), pos.getMinBlockZ());
-            for (var entry : store(l).region(region).entrySet()) {
+            for (var entry : store(l).chunk(region, pos.x, pos.z).entrySet()) {
                 BlockPos p = Edits.pos(entry.getKey());
                 if (ChunkPos.asLong(p) != key) continue;
                 var b = chunk.getBlockState(p).getBlock();

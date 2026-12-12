@@ -13,6 +13,7 @@ final class TextPanel extends Screen {
     private MultiLineEditBox text;
     private EditBox thickness;
     private boolean solid;
+    private String migration;
     private String status = "粘贴 MPD 或 LDraw 3 / 4 行 · 裸面厚度使用定点单位";
 
     TextPanel() {
@@ -30,7 +31,7 @@ final class TextPanel extends Screen {
                                         status = e.getMessage();
                                     }
                                 })
-                        .bounds(10 + i * (width - 18) / 4, height - 26, (width - 18) / 4 - 2, 20)
+                        .bounds(10 + i * (width - 18) / 5, height - 26, (width - 18) / 5 - 2, 20)
                         .build());
     }
 
@@ -83,7 +84,22 @@ final class TextPanel extends Screen {
                                     Integer.parseInt(thickness.getValue())));
                     mc.setScreen(null);
                 });
-        button(3, "返回", this::onClose);
+        button(
+                3,
+                "迁移副本",
+                () -> {
+                    if (!text.getValue().equals(migration)) {
+                        migration = text.getValue();
+                        status = "再按一次确认 · 曲面只保留网格，开放面双面碰撞，原文件不变";
+                        return;
+                    }
+                    String migrated = Legacy.migrate(migration);
+                    Mpd.read(migrated);
+                    text.setValue(migrated);
+                    migration = null;
+                    status = "已生成 v3 文本副本，预览后再提交";
+                });
+        button(4, "返回", this::onClose);
         setInitialFocus(text);
     }
 

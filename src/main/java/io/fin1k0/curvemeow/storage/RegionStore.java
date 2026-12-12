@@ -19,6 +19,14 @@ public final class RegionStore implements AutoCloseable {
                         return t;
                     });
     private final Map<Region, Map<V, Entry>> regions = new HashMap<>();
+
+    private record Chunk(int x, int z) {
+        static Chunk at(V p) {
+            return new Chunk(Math.floorDiv((int) p.x(), 16), Math.floorDiv((int) p.z(), 16));
+        }
+    }
+
+    private final Map<Chunk, Map<V, Entry>> byChunk = new HashMap<>();
     private final Map<Region, Throwable> errors = new HashMap<>();
     private final Set<Region> dirty = new HashSet<>();
     private Set<Region> writing = Set.of();
@@ -36,7 +44,12 @@ public final class RegionStore implements AutoCloseable {
                 r,
                 key -> {
                     try {
-                        return new HashMap<>(io.submit(() -> files.load(key)).get());
+                        var loaded = new HashMap<>(io.submit(() -> files.load(key)).get());
+                        loaded.forEach(
+                                (p, v) ->
+                                        byChunk.computeIfAbsent(Chunk.at(p), k -> new HashMap<>())
+                                                .put(p, v));
+                        return loaded;
                     } catch (Exception e) {
                         errors.put(key, e);
                         throw new IllegalStateException("无法读取 " + key.name(), e);
@@ -44,10 +57,22 @@ public final class RegionStore implements AutoCloseable {
                 });
     }
 
+    public Map<V, Entry> chunk(Region region, int x, int z) {
+        region(region);
+        return byChunk.getOrDefault(new Chunk(x, z), Map.of());
+    }
+
     public void change(Region region, V p, Entry value) {
         var m = region(region);
-        if (value == null) m.remove(p);
-        else m.put(p, value);
+        var index = byChunk.computeIfAbsent(Chunk.at(p), key -> new HashMap<>());
+        if (value == null) {
+            m.remove(p);
+            index.remove(p);
+            if (index.isEmpty()) byChunk.remove(Chunk.at(p));
+        } else {
+            m.put(p, value);
+            index.put(p, value);
+        }
         if (dirty.isEmpty()) first = System.currentTimeMillis();
         dirty.add(region);
         last = System.currentTimeMillis();

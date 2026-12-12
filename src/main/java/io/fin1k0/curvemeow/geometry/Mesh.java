@@ -66,6 +66,7 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
             if (!edges.contains(e.reverse())) throw new IllegalArgumentException("Open edge " + e);
         if (ts.stream().mapToDouble(Tri::signedVolume).sum() <= 0)
             throw new IllegalArgumentException("Invalid volume or winding");
+        Topology.validate(ts);
     }
 
     public static void quad(List<Tri> ts, V a, V b, V c, V d) {

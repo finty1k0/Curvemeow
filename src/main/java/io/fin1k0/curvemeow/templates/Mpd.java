@@ -212,7 +212,7 @@ public final class Mpd {
                 int k = face.corners();
                 for (int j = 0; j < k; j++) {
                     Mesh.Edge edge = new Mesh.Edge(face.point(j), face.point((j + 1) % k));
-                    V mid = face.nodes().get(k + j);
+                    V mid = face.minDiv() == 1 ? null : face.nodes().get(k + j);
                     String key = ids.get(edge.key());
                     if (key == null) {
                         key = "e" + (ids.size() + 1);
