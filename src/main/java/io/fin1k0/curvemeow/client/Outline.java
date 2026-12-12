@@ -28,7 +28,7 @@ public final class Outline {
                         for (var e : Mesh.edges(t)) {
                             var key = e.key();
                             V last = seen.put(key, t.normal());
-                            if (last != null && Math.abs(last.dot(t.normal())) > .99999999)
+                            if (last != null && Math.abs(last.dot(t.normal())) > .975)
                                 edges.remove(key);
                             else edges.add(key);
                         }

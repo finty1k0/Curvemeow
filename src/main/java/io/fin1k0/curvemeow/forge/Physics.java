@@ -38,7 +38,7 @@ public final class Physics {
         if (step > 0
                 && e.onGround()
                 && move.y <= 0
-                && result.minus(wanted).mul(1).sq() > 1e-12
+                && result.minus(wanted).sq() > 1e-12
                 && Math.hypot(result.x(), result.z()) + 1e-7 < move.horizontalDistance()) {
             V up = scene.move(box, V.Y.mul(step), false);
             V across = scene.move(box.move(up), new V(move.x, 0, move.z), false);
