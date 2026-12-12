@@ -21,10 +21,14 @@ public record Form(Mesh mesh, List<Part> parts) {
     }
 
     public static Form patch(List<Face> faces) {
+        List<Part> parts = new ArrayList<>();
+        return new Form(new Mesh(tessellate(faces, parts), false, 0), parts);
+    }
+
+    static List<Tri> tessellate(List<Face> faces, List<Part> parts) {
         if (faces.isEmpty() || faces.size() > 64) throw new Problem("geometry.count");
         int n = faces.stream().mapToInt(Face::divisions).max().orElseThrow();
         List<Tri> all = new ArrayList<>();
-        List<Part> parts = new ArrayList<>();
         Map<Mesh.Edge, V> shared = new HashMap<>();
         for (Face f : faces) {
             int k = f.corners();
@@ -38,6 +42,6 @@ public record Form(Mesh mesh, List<Part> parts) {
             if (all.size() > 8192) throw new Problem("geometry.faces");
             if (f.minDiv() > 1) parts.add(new Part(f, null, tris));
         }
-        return new Form(new Mesh(all, false, 0), parts);
+        return all;
     }
 }

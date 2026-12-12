@@ -14,11 +14,44 @@ public final class Surgery {
 
     public static List<Choice> choices(Form base, Form patch, boolean add) {
         if (!base.mesh().solid()) throw new Problem("geometry.solid");
-        List<Tri> skin = new ArrayList<>(base.mesh().triangles()),
-                cap = new ArrayList<>(patch.mesh().triangles());
+        var choices = new ArrayList<Choice>();
+        for (var choice : solve(new Body(base.mesh().triangles()), patch.mesh().triangles(), add)) {
+            var kept = choice.result.triangles();
+            var solid = new Mesh(kept, true, 0);
+            var region = new Mesh(choice.region.triangles(), true, 0);
+            if (add && region.volume() + base.mesh().volume() > 1.00000001) continue;
+            if (choice.cover.isEmpty()) {
+                choices.add(new Choice(new Form(solid, base.parts()), region, choice.seed, false));
+                continue;
+            }
+            var cover = choice.cover;
+            var parts = new ArrayList<Form.Part>();
+            for (Form f : List.of(base, patch))
+                for (var part : f.parts()) {
+                    if (kept.containsAll(part.triangles())) parts.add(part);
+                    else if (kept.containsAll(flip(part.triangles())))
+                        parts.add(new Form.Part(part.face(), part.delta(), flip(part.triangles())));
+                }
+            if (patch.parts().size() == 1 && patch.parts().get(0).delta() != null) {
+                var source = patch.parts().get(0);
+                parts.removeIf(
+                        p -> source.face().equals(p.face()) && source.delta().equals(p.delta()));
+                parts.add(new Form.Part(source.face(), source.delta(), add ? cover : flip(cover)));
+            }
+
+            choices.add(new Choice(new Form(solid, parts), region, choice.seed, choice.positive));
+        }
+        if (choices.isEmpty()) throw new Problem("geometry.seed");
+        return choices;
+    }
+
+    record Result(Body result, Body region, V seed, boolean positive, List<Tri> cover) {}
+
+    static List<Result> solve(Body base, List<Tri> patch, boolean add) {
+        List<Tri> skin = new ArrayList<>(base.triangles()), cap = new ArrayList<>(patch);
         Map<Edge, Integer> counts = new LinkedHashMap<>();
         for (Tri t : cap) {
-            if (base.mesh().contains(t.center()) == add)
+            if (base.contains(t.center()) == add)
                 throw new Problem(add ? "geometry.inside" : "geometry.outside");
             for (Edge e : edges(t))
                 if (counts.merge(e.key(), 1, Integer::sum) > 2)
@@ -54,75 +87,53 @@ public final class Surgery {
                     sides.add(side);
                 }
         if (sides.size() != 2) throw new Problem("geometry.regions");
-        List<Choice> result = new ArrayList<>();
+        List<Result> result = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
             var selected = sides.get(i);
             List<Tri> boundary = new ArrayList<>(add ? flip(selected) : selected);
             List<Tri> cover = orient(boundary, cap);
             boundary.addAll(cover);
             if (boundary.stream().mapToDouble(Tri::signedVolume).sum() <= 1e-14) continue;
-            Mesh region = new Mesh(boundary, true, 0);
-            if (add && region.volume() + base.mesh().volume() > 1.00000001) continue;
+            Body region = new Body(boundary);
             List<Tri> kept = new ArrayList<>(sides.get(1 - i));
             kept.addAll(rest);
             kept.addAll(add ? cover : flip(cover));
-            Mesh solid = new Mesh(kept, true, 0);
+            Body solid = new Body(kept);
             V seed = seed(region);
-            if (base.mesh().contains(seed) == add) continue;
-            var parts = new ArrayList<Form.Part>();
-            for (Form f : List.of(base, patch))
-                for (var part : f.parts()) {
-                    if (kept.containsAll(part.triangles())) parts.add(part);
-                    else if (kept.containsAll(flip(part.triangles())))
-                        parts.add(new Form.Part(part.face(), part.delta(), flip(part.triangles())));
-                }
-            if (patch.parts().size() == 1 && patch.parts().get(0).delta() != null) {
-                var source = patch.parts().get(0);
-                parts.removeIf(
-                        p -> source.face().equals(p.face()) && source.delta().equals(p.delta()));
-                parts.add(new Form.Part(source.face(), source.delta(), add ? cover : flip(cover)));
-            }
-            result.add(
-                    new Choice(
-                            new Form(solid, parts),
-                            region,
-                            seed,
-                            cover.contains(cap.get(0).flip())));
+            if (base.contains(seed) == add) continue;
+            result.add(new Result(solid, region, seed, cover.contains(cap.get(0).flip()), cover));
         }
         if (result.isEmpty() || !add && result.size() != 2) throw new Problem("geometry.seed");
         return result;
     }
 
-    private static List<Choice> cavity(Form base, List<Tri> cap, boolean add) {
+    private static List<Result> cavity(Body base, List<Tri> cap, boolean add) {
         if (add) throw new Problem("geometry.join");
         if (cap.stream().mapToDouble(Tri::signedVolume).sum() < 0) cap = flip(cap);
-        Mesh removed = new Mesh(cap, true, 0);
-        var ts = new ArrayList<>(base.mesh().triangles());
+        Body removed = new Body(cap);
+        var ts = new ArrayList<>(base.triangles());
         ts.addAll(flip(cap));
-        return List.of(
-                new Choice(
-                        new Form(new Mesh(ts, true, 0), base.parts()),
-                        removed,
-                        seed(removed),
-                        false));
+        return List.of(new Result(new Body(ts), removed, seed(removed), false, List.of()));
     }
 
-    private static V seed(Mesh region) {
+    private static V seed(Body region) {
         List<Tri> byArea = new ArrayList<>(region.triangles());
         byArea.sort(Comparator.comparingDouble(t -> -t.cross().sq()));
         for (Tri face : byArea)
             for (double step = .125; step >= 1.0 / V.S; step *= .5) {
                 V p = face.center().minus(face.normal().mul(step)).snap();
-                if (p.min(V.ZERO).equals(V.ZERO)
-                        && p.max(V.ONE).equals(V.ONE)
-                        && region.contains(p)
-                        && region.triangles().stream().noneMatch(t -> on(t, p))) return p;
+                if (region.contains(p) && region.triangles().stream().noneMatch(t -> on(t, p)))
+                    return p;
             }
         throw new Problem("geometry.thin");
     }
 
     public static boolean inside(Mesh m, V p) {
-        return m.contains(p) && m.triangles().stream().noneMatch(t -> on(t, p));
+        return m.solid() && inside(m.triangles(), p);
+    }
+
+    static boolean inside(List<Tri> ts, V p) {
+        return Mesh.contains(ts, p) && ts.stream().noneMatch(t -> on(t, p));
     }
 
     private static boolean on(Tri t, V p) {
@@ -186,7 +197,7 @@ public final class Surgery {
 
     private static void split(List<Tri> ts, Edge edge, V p) {
         int before = ts.size();
-        if (before >= 8192) throw new Problem("geometry.limit");
+        if (before >= Body.LIMIT) throw new Problem("geometry.limit");
         for (int i = before - 1; i >= 0; i--) {
             Tri t = ts.get(i);
             for (Edge e : edges(t))

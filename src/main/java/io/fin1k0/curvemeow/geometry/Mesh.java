@@ -31,7 +31,10 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
     }
 
     public boolean contains(V p) {
-        if (!solid) return false;
+        return solid && contains(triangles, p);
+    }
+
+    static boolean contains(List<Tri> triangles, V p) {
         double angle = 0;
         for (Tri t : triangles) {
             V a = t.a().minus(p), b = t.b().minus(p), c = t.c().minus(p);
@@ -58,7 +61,7 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
         return List.of(new Edge(t.a(), t.b()), new Edge(t.b(), t.c()), new Edge(t.c(), t.a()));
     }
 
-    private static void validate(List<Tri> ts) {
+    static void validate(List<Tri> ts) {
         Set<Edge> edges = new HashSet<>();
         for (Tri t : ts)
             for (Edge e : edges(t)) if (!edges.add(e)) throw new Problem("geometry.duplicate", e);
@@ -75,6 +78,10 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
     }
 
     public static Mesh box(V lo, V hi) {
+        return new Mesh(boxFaces(lo, hi), true, 0);
+    }
+
+    static List<Tri> boxFaces(V lo, V hi) {
         List<Tri> ts = new ArrayList<>();
         V d = hi.minus(lo);
         for (int i = 0; i < 3; i++) {
@@ -83,7 +90,7 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
             quad(ts, lo, lo.plus(v), lo.plus(v).plus(u), lo.plus(u));
             quad(ts, hi, hi.minus(u), hi.minus(u).minus(v), hi.minus(v));
         }
-        return new Mesh(ts, true, 0);
+        return ts;
     }
 
     private static Mesh ramp() {
