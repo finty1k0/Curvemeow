@@ -50,9 +50,9 @@ final class TemplateNameScreen extends Screen {
                                 Messages.text("tool.hint")));
         field.setMaxLength(TemplateData.NAME_LIMIT);
         field.setBordered(false);
-        field.setTextColor(0xff233140);
+        field.setTextColor(0xfff3fafc);
         field.setHint(
-                Messages.text("tool.hint").copy().withStyle(style -> style.withColor(0x76828c)));
+                Messages.text("tool.hint").copy().withStyle(style -> style.withColor(0xc2ccd4)));
         confirm =
                 addRenderableWidget(
                         Button.builder(Messages.text("tool.confirm_name"), b -> submit())
@@ -116,8 +116,8 @@ final class TemplateNameScreen extends Screen {
                 left + span + 1,
                 top + 23,
                 field.isFocused() ? 0xff187876 : 0xff7b858e);
-        g.fill(left, top, left + span, top + 22, 0xfffafbfc);
-        g.fill(left, top + 21, left + span, top + 22, 0xff187876);
+        g.fill(left, top, left + span, top + 22, 0xff263540);
+        g.fill(left, top + 21, left + span, top + 22, 0xff56cfc4);
         if (!error.isEmpty()) centered(g, error, top + 27, 0xff9a2536);
         else if (TemplateData.filled(original))
             centered(g, tr("tool.replace_hint", TemplateData.name(original)), top + 27, 0xff654634);
