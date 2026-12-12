@@ -1,0 +1,121 @@
+package io.fin1k0.curvemeow.sync;
+
+import io.fin1k0.curvemeow.client.ClientSync;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.*;
+import net.minecraftforge.network.simple.SimpleChannel;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.zip.*;
+
+/** Reliable ordered Forge connection. At most one in-progress message per direction per peer. */
+public final class Wire {
+    public record Target(BlockPos pos,long epoch,long revision,String block){}
+    public record Request(UUID id,String dimension,String action,List<Target> targets,String text){}
+    public record Update(Target target,String text){}
+    public record Reply(UUID id,String dimension,String message,boolean accepted,Long snapshot,long epoch,List<Update> updates){}
+    public static final UUID PUSH=new UUID(0,0);
+    private static final int PART=24000, LIMIT=16<<20;
+    private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(ResourceLocation.fromNamespaceAndPath("curvemeow","edit"),()->"1","1"::equals,"1"::equals);
+    private static final Map<Object,Assembly> transfers=new WeakHashMap<>();
+    private record Up(byte[] data){}
+    private record Down(byte[] data){}
+    public static void init(){
+        BUS.registerMessage(0,Up.class,(p,b)->b.writeByteArray(p.data),b->new Up(b.readByteArray(PART+16)),(p,s)->{
+            var ctx=s.get();var player=ctx.getSender();
+            ctx.enqueueWork(()->{if(player!=null)receive(player,p.data);});ctx.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        BUS.registerMessage(1,Down.class,(p,b)->b.writeByteArray(p.data),b->new Down(b.readByteArray(PART+16)),(p,s)->{
+            var ctx=s.get();ctx.enqueueWork(()->receive(null,p.data));ctx.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+    public static void send(Request r){encode(null,r,null);}
+    static void send(ServerPlayer p,Reply reply){encode(p,null,reply);}
+    private static void string(DataOutputStream out,String s)throws IOException{
+        byte[] data=s.getBytes(StandardCharsets.UTF_8);out.writeInt(data.length);out.write(data);
+    }
+    private static String string(DataInputStream in,int max)throws IOException{
+        int n=in.readInt();if(n<0||n>max||n>in.available())throw new IOException("Invalid string");
+        return new String(in.readNBytes(n),StandardCharsets.UTF_8);
+    }
+    private static void target(DataOutputStream out,Target t)throws IOException{
+        out.writeLong(t.pos.asLong());out.writeLong(t.epoch);out.writeLong(t.revision);string(out,t.block);
+    }
+    private static Target target(DataInputStream in)throws IOException{
+        return new Target(BlockPos.of(in.readLong()),in.readLong(),in.readLong(),string(in,256));
+    }
+    private static void encode(ServerPlayer p,Request r,Reply reply){
+        try{
+            var bytes=new ByteArrayOutputStream();
+            try(var out=new DataOutputStream(new DeflaterOutputStream(bytes))){
+                UUID id=p==null?r.id:reply.id;
+                out.writeLong(id.getMostSignificantBits());out.writeLong(id.getLeastSignificantBits());
+                string(out,p==null?r.dimension:reply.dimension);
+                if(p==null){
+                    string(out,r.action);out.writeInt(r.targets.size());
+                    for(var t:r.targets)target(out,t);
+                    string(out,r.text);
+                }else{
+                    string(out,reply.message);out.writeBoolean(reply.accepted);
+                    out.writeBoolean(reply.snapshot!=null);
+                    if(reply.snapshot!=null)out.writeLong(reply.snapshot);
+                    out.writeLong(reply.epoch);out.writeInt(reply.updates.size());
+                    for(var u:reply.updates){target(out,u.target);string(out,u.text);}
+                }
+            }
+            byte[] data=bytes.toByteArray();
+            if(data.length>LIMIT)throw new IllegalArgumentException("消息过大");
+            int token=UUID.randomUUID().hashCode();
+            for(int i=0;i<data.length;i+=PART){
+                var packet=new ByteArrayOutputStream();
+                var out=new DataOutputStream(packet);
+                out.writeInt(token);out.writeInt(i);out.writeInt(data.length);out.write(data,i,Math.min(PART,data.length-i));
+                if(p==null)BUS.sendToServer(new Up(packet.toByteArray()));
+                else BUS.send(PacketDistributor.PLAYER.with(()->p),new Down(packet.toByteArray()));
+            }
+        }catch(IOException ex){throw new UncheckedIOException(ex);}
+    }
+    private record Assembly(int token,int length,ByteArrayOutputStream bytes){}
+    private static void receive(ServerPlayer p,byte[] packet){
+        Object key=p==null?BUS:p;
+        try{
+            var part=new DataInputStream(new ByteArrayInputStream(packet));
+            int token=part.readInt(),offset=part.readInt(),total=part.readInt();
+            if(total<=0||total>(p==null?LIMIT:3<<20))throw new IOException("Invalid packet length");
+            Assembly a;
+            synchronized(transfers){
+                if(offset==0)transfers.put(key,new Assembly(token,total,new ByteArrayOutputStream()));
+                a=transfers.get(key);
+                if(a==null||a.token!=token||a.length!=total||a.bytes.size()!=offset||offset+part.available()>total)throw new IOException("Invalid fragment");
+                part.transferTo(a.bytes);
+                if(a.bytes.size()!=total)return;
+                transfers.remove(key);
+            }
+            int limit=p==null?64<<20:3<<20;
+            byte[] data;
+            try(var zip=new InflaterInputStream(new ByteArrayInputStream(a.bytes.toByteArray()))){data=zip.readNBytes(limit+1);}
+            if(data.length>limit)throw new IOException("Message too large");
+            var in=new DataInputStream(new ByteArrayInputStream(data));
+            UUID id=new UUID(in.readLong(),in.readLong());
+            String dimension=string(in,256);
+            if(p!=null){
+                String action=string(in,32);
+                int count=in.readInt();if(count<0||count>128)throw new IOException("Too many cells");
+                List<Target> targets=new ArrayList<>();
+                for(int i=0;i<count;i++)targets.add(target(in));
+                Edits.handle(p,new Request(id,dimension,action,targets,string(in,2<<20)));
+            }else{
+                String message=string(in,8192);boolean ok=in.readBoolean();
+                Long snapshot=in.readBoolean()?in.readLong():null;long epoch=in.readLong();
+                int count=in.readInt();if(count<0||count>100000)throw new IOException("Too many placements");
+                List<Update> updates=new ArrayList<>();
+                for(int i=0;i<count;i++)updates.add(new Update(target(in),string(in,2<<20)));
+                ClientSync.receive(new Reply(id,dimension,message,ok,snapshot,epoch,updates));
+            }
+        }catch(Exception ex){com.mojang.logging.LogUtils.getLogger().warn("CurveMeow message rejected",ex);}
+    }
+}

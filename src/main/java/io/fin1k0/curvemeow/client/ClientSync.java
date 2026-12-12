@@ -1,0 +1,49 @@
+package io.fin1k0.curvemeow.client;
+
+import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.sync.*;
+import io.fin1k0.curvemeow.templates.Mpd;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import java.util.*;
+
+@Mod.EventBusSubscriber(modid="curvemeow",value=Dist.CLIENT)
+public final class ClientSync {
+    @SubscribeEvent public static void unload(ChunkEvent.Unload e){
+        if(e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel l)Cells.of(l).unload(e.getChunk().getPos().toLong());
+    }
+    public static void receive(Wire.Reply r){
+        var mc=Minecraft.getInstance();var level=mc.level;
+        if(level==null||!Edits.dim(level).equals(r.dimension()))return;
+        var cells=Cells.of(level);
+        Map<BlockPos,Cells.Cell> prepared=new LinkedHashMap<>();
+        for(var u:r.updates()){
+            var t=u.target();long key=ChunkPos.asLong(t.pos());
+            if(r.snapshot()==null&&(cells.epoch(key)!=t.epoch()||cells.revision(t.pos())>=t.revision()))return;
+            prepared.put(t.pos(),u.text().isEmpty()?null:new Cells.Cell(BuiltInRegistries.BLOCK.get(ResourceLocation.parse(t.block())),Mpd.read(u.text()).design(),t.revision()));
+        }
+        Set<BlockPos> dirty=new HashSet<>(prepared.keySet());
+        if(r.snapshot()!=null){
+            dirty.addAll(cells.chunk(r.snapshot()).keySet());
+            cells.unload(r.snapshot());cells.epoch(r.snapshot(),r.epoch());
+        }
+        for(var u:r.updates()){
+            var t=u.target();cells.update(t.pos(),prepared.get(t.pos()),t.revision());
+        }
+        for(BlockPos p:dirty){
+            mc.levelRenderer.setBlocksDirty(p.getX()-1,p.getY()-1,p.getZ()-1,p.getX()+1,p.getY()+1,p.getZ()+1);
+            level.getLightEngine().checkBlock(p);
+        }
+        if(!r.id().equals(Wire.PUSH)&&mc.player!=null){
+            mc.player.displayClientMessage(Component.literal("CurveMeow · "+r.message()),true);
+        }
+    }
+}
