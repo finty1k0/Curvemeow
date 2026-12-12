@@ -18,7 +18,7 @@ public final class Fragments {
                 for (double y = lo.y(); y <= hi.y(); y++)
                     for (double z = lo.z(); z <= hi.z(); z++) {
                         V d = new V(x, y, z);
-                        List<V> p = GridClip.local(t,d);
+                        List<V> p = GridClip.local(t, d);
                         for (int i = 2; i < p.size(); i++) {
                             if (p.get(i - 1).minus(p.get(0)).cross(p.get(i).minus(p.get(0))).sq()
                                     == 0) continue;
@@ -39,12 +39,13 @@ public final class Fragments {
         return result;
     }
 
-    private static Set<Set<V>> topology(Mesh mesh){
-    Set<Set<V>> result=new HashSet<>();
-    for(Tri t:mesh.triangles())result.add(Set.copyOf(t.points()));
-    return result;
-}
-public static Face join(Map<V, Form> pieces) {
+    private static Set<Set<V>> topology(Mesh mesh) {
+        Set<Set<V>> result = new HashSet<>();
+        for (Tri t : mesh.triangles()) result.add(Set.copyOf(t.points()));
+        return result;
+    }
+
+    public static Face join(Map<V, Form> pieces) {
         Form.Part first = pieces.values().iterator().next().parts().get(0);
         Map<V, Form> expected = split(first.face());
         if (!pieces.keySet().equals(expected.keySet()))
@@ -54,11 +55,9 @@ public static Face join(Map<V, Form> pieces) {
                     Form actual = pieces.get(d);
                     if (!f.parts().get(0).face().equals(actual.parts().get(0).face())
                             || !d.equals(actual.parts().get(0).delta())
-                            || !topology(f.mesh())
-                                    .equals(topology(actual.mesh())))
+                            || !topology(f.mesh()).equals(topology(actual.mesh())))
                         throw new IllegalArgumentException("分片冲突 " + d);
                 });
         return first.face();
     }
 }
-

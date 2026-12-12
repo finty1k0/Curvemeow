@@ -26,6 +26,7 @@ public final class Editor {
     static List<Surgery.Choice> choices = List.of();
     static int selected = -1;
     static UUID pending;
+    static net.minecraft.client.multiplayer.ClientLevel editingLevel;
     static Map<BlockPos, Form> old = Map.of();
     static Preview preview;
 
@@ -68,14 +69,18 @@ public final class Editor {
         reset();
         enabled = false;
         pending = null;
+        editingLevel = null;
     }
 
     static void tick() {
         if (!enabled) return;
-        if (mc.player == null || !mc.player.isCreative()) {
+        if (mc.player == null
+                || !mc.player.isCreative()
+                || editingLevel != null && editingLevel != mc.level) {
             stop();
             return;
         }
+        editingLevel = mc.level;
         if (mc.screen != null || preview != null) return;
         hover = null;
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
@@ -204,9 +209,11 @@ public final class Editor {
             hover = at;
             lock();
             draft.mode = Draft.Mode.SHEET;
+            draft.across = false;
             draft.reopen(part.face());
             return;
         }
+        if (form.mesh().solid()) throw new IllegalArgumentException("已切补实体请用切法继续编辑");
         BlockPos anchor = at.subtract(Edits.pos(part.delta()));
         Map<V, Form> group = new LinkedHashMap<>();
         Map<BlockPos, Form> collected = new LinkedHashMap<>();
@@ -222,7 +229,8 @@ public final class Editor {
         hover = at;
         lock();
         old = collected;
-        draft.mode = Draft.Mode.SPLIT;
+        draft.mode = Draft.Mode.SHEET;
+        draft.across = true;
         draft.reopen(source.map(v -> v.minus(part.delta())));
     }
 
@@ -235,12 +243,24 @@ public final class Editor {
         Map<BlockPos, Mesh> drawing = new LinkedHashMap<>();
         Map<BlockPos, Wire.Target> versions = new LinkedHashMap<>();
         Form representative = null;
+        boolean surface = draft.mode == Draft.Mode.SHEET;
+        boolean add = draft.mode == Draft.Mode.ADD;
+        if (!surface) selected = (selected + 1) % (add ? 1 : 2);
         for (var entry : pieces.entrySet()) {
             BlockPos pos = target.offset(Edits.pos(anchor.plus(entry.getKey())));
             if (!Cells.allowed(mc.level.getBlockState(pos).getBlock()))
                 throw new IllegalArgumentException("需要石头或木板 " + pos.toShortString());
             if (pos.equals(target)) representative = entry.getValue();
-            drawing.put(pos, entry.getValue().mesh());
+            if (surface) drawing.put(pos, entry.getValue().mesh());
+            else
+                drawing.put(
+                        pos,
+                        BatchCut.choose(
+                                        Edits.current(mc.level, pos),
+                                        entry.getValue(),
+                                        add,
+                                        selected == 1)
+                                .region());
             versions.put(pos, pos.equals(target) ? original : Edits.target(mc.level, pos));
         }
         if (representative == null) throw new IllegalArgumentException("曲面必须经过首格");
@@ -255,11 +275,19 @@ public final class Editor {
         ordered.add(0, original);
         preview =
                 new Preview(
-                        old.isEmpty() ? "split" : "rebuild",
+                        surface
+                                ? (old.isEmpty() ? "split" : "rebuild")
+                                : add ? "batchAdd" : selected == 1 ? "cutPositive" : "cutNegative",
                         Mpd.template(new Design(representative, List.of()), false),
                         ordered,
                         drawing,
-                        "跨格覆盖 " + drawing.size() + " 格并清空历史");
+                        surface
+                                ? "跨格覆盖 " + drawing.size() + " 格并清空历史"
+                                : (add ? "增加" : "移除")
+                                        + " · "
+                                        + drawing.size()
+                                        + " 格 / "
+                                        + (selected + 1));
     }
 
     static void send(boolean back) {
@@ -280,6 +308,11 @@ public final class Editor {
         if (!r.id().equals(pending)) return;
         pending = null;
         if (r.accepted()) reset();
+        else if (target != null && r.message().contains("版本冲突")) {
+            original = Edits.target(mc.level, target);
+            choices = List.of();
+            selected = -1;
+        }
     }
 
     static boolean key(int key, int action, int mods) {

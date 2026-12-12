@@ -20,7 +20,11 @@ import java.util.*;
 
 @Mod.EventBusSubscriber(modid = "curvemeow")
 public final class Edits {
-    private record Undo(String dimension, List<Target> versions, Map<BlockPos, Design> previous) {}
+    private record Undo(
+            String dimension,
+            List<Target> versions,
+            List<Target> before,
+            Map<BlockPos, Design> previous) {}
 
     private static final Map<ServerPlayer, Deque<Undo>> undo = new WeakHashMap<>();
     private static final Map<ServerPlayer, Map<UUID, Reply>> seen = new WeakHashMap<>();
@@ -50,7 +54,7 @@ public final class Edits {
         var l = event.getLevel();
         var cells = Cells.of(l);
         long key = event.getPos().toLong();
-        if (cells.epoch(key) == 0) WorldStorage.loadChunk(l,event.getChunk());
+        if (cells.epoch(key) == 0) WorldStorage.loadChunk(l, event.getChunk());
         List<Update> updates = cells.positions(key).stream().map(p -> update(l, p)).toList();
         Wire.send(
                 event.getPlayer(),
@@ -86,6 +90,26 @@ public final class Edits {
         switch (r.action()) {
             case "apply" -> changes.put(p, Mpd.read(r.text()).apply(current(l, p)));
             case "reset" -> changes.put(p, Design.CUBE);
+            case "cutPositive", "cutNegative", "batchAdd" -> {
+                var item = Mpd.read(r.text()).design().shape().parts().get(0);
+                BlockPos anchor = p.subtract(pos(item.delta()));
+                var pieces = Fragments.split(item.face());
+                boolean add = r.action().equals("batchAdd");
+                Set<BlockPos> supplied = new HashSet<>();
+                r.targets().forEach(t -> supplied.add(t.pos()));
+                pieces.forEach(
+                        (offset, patch) -> {
+                            var q = anchor.offset(pos(offset));
+                            check(supplied.contains(q), "跨格目标不一致");
+                            var before = current(l, q);
+                            var choice =
+                                    BatchCut.choose(
+                                            before, patch, add, r.action().equals("cutPositive"));
+                            var steps = new ArrayList<>(before.history());
+                            steps.add(new Design.Step(add, patch, choice.seed()));
+                            changes.put(q, new Design(choice.result(), steps));
+                        });
+            }
             case "split", "rebuild" -> {
                 var part = Mpd.read(r.text()).design().shape().parts().get(0);
                 if (r.action().equals("rebuild")) {
@@ -168,12 +192,30 @@ public final class Edits {
                                         Cells.of(l).revision(p) + 1));
             }
             publish(l, ready);
-            if (back) stack.pop();
-            else {
+            if (back) {
+                // Only rebase predecessors that still reference the exact version just restored.
+                var restored = stack.pop();
+                Map<Target, Target> rewrite = new HashMap<>();
+                for (Target old : restored.before()) rewrite.put(old, target(l, old.pos()));
+                var rebased = new ArrayDeque<Undo>();
+                for (var earlier : stack) {
+                    var valid =
+                            earlier.dimension.equals(dim(l))
+                                    ? earlier.versions.stream()
+                                            .map(t -> rewrite.getOrDefault(t, t))
+                                            .toList()
+                                    : earlier.versions;
+                    rebased.add(
+                            new Undo(earlier.dimension, valid, earlier.before, earlier.previous));
+                }
+                stack.clear();
+                stack.addAll(rebased);
+            } else {
                 stack.push(
                         new Undo(
                                 dim(l),
                                 changes.keySet().stream().map(p -> target(l, p)).toList(),
+                                versions,
                                 previous));
                 if (stack.size() > 32) stack.removeLast();
             }
@@ -205,7 +247,7 @@ public final class Edits {
 
     public static void publish(ServerLevel l, Map<BlockPos, Cells.Cell> changes) {
         var cells = Cells.of(l);
-        WorldStorage.changed(l,changes);
+        WorldStorage.changed(l, changes);
         changes.forEach((p, c) -> cells.update(p, c, cells.revision(p) + 1));
         Map<ServerPlayer, List<Update>> batches = new HashMap<>();
         for (var p : changes.keySet()) {

@@ -8,7 +8,7 @@ import java.util.*;
 public final class Surgery {
     private static final double EPS = 1e-10;
 
-    public record Choice(Form result, Mesh region, V seed) {}
+    public record Choice(Form result, Mesh region, V seed, boolean positive) {}
 
     private static IllegalArgumentException invalid(String why) {
         return new IllegalArgumentException(why);
@@ -76,7 +76,18 @@ public final class Surgery {
                     else if (kept.containsAll(flip(part.triangles())))
                         parts.add(new Form.Part(part.face(), part.delta(), flip(part.triangles())));
                 }
-            result.add(new Choice(new Form(solid, parts), region, seed));
+            if (patch.parts().size() == 1 && patch.parts().get(0).delta() != null) {
+                var source = patch.parts().get(0);
+                parts.removeIf(
+                        p -> source.face().equals(p.face()) && source.delta().equals(p.delta()));
+                parts.add(new Form.Part(source.face(), source.delta(), add ? cover : flip(cover)));
+            }
+            result.add(
+                    new Choice(
+                            new Form(solid, parts),
+                            region,
+                            seed,
+                            cover.contains(cap.get(0).flip())));
         }
         if (result.isEmpty() || !add && result.size() != 2) throw invalid("无有效体积或参考点");
         return result;
@@ -89,7 +100,11 @@ public final class Surgery {
         var ts = new ArrayList<>(base.mesh().triangles());
         ts.addAll(flip(cap));
         return List.of(
-                new Choice(new Form(new Mesh(ts, true, 0), base.parts()), removed, seed(removed)));
+                new Choice(
+                        new Form(new Mesh(ts, true, 0), base.parts()),
+                        removed,
+                        seed(removed),
+                        false));
     }
 
     private static V seed(Mesh region) {

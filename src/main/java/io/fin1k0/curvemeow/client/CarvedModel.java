@@ -74,7 +74,7 @@ public final class CarvedModel extends BakedModelWrapper<BakedModel> {
         Direction side = Direction.getNearest(n.x(), n.y(), n.z());
         var sprite = getParticleIcon(ModelData.EMPTY);
         builder.setDirection(side);
-        if(Math.max(Math.abs(n.x()),Math.max(Math.abs(n.y()),Math.abs(n.z())))<.999999)
+        if (Math.max(Math.abs(n.x()), Math.max(Math.abs(n.y()), Math.abs(n.z()))) < .999999)
             builder.setHasAmbientOcclusion(false);
         builder.setSprite(sprite);
         for (V p : List.of(t.a(), t.b(), t.c(), t.c())) {

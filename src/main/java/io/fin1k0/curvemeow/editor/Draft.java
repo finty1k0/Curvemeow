@@ -11,13 +11,12 @@ public final class Draft {
     public enum Mode {
         CUT,
         ADD,
-        SHEET,
-        SPLIT
+        SHEET
     }
 
     public Mode mode = Mode.CUT;
     public int corners = 4, grid = 4, node = -1;
-    public boolean curved, project;
+    public boolean curved, project, across;
     public V cursor;
     public List<V> axes;
     public final List<Face> faces = new ArrayList<>();
@@ -25,7 +24,7 @@ public final class Draft {
     public Face active;
 
     public boolean multi() {
-        return mode == Mode.SPLIT;
+        return across;
     }
 
     public boolean locked() {

@@ -97,10 +97,14 @@ final class Panel extends Screen {
         btn(
                 2,
                 1,
-                "跨格曲面",
+                draft.multi() ? "跨格 ✓" : "单格",
                 () -> {
-                    mode(Draft.Mode.SPLIT);
-                    draft.curved = true;
+                    if (!draft.points.isEmpty() || !draft.faces.isEmpty())
+                        throw new IllegalArgumentException("先清空草稿");
+                    reset();
+                    draft.across = !draft.across;
+                    if (draft.across) draft.curved = true;
+                    rebuildWidgets();
                 });
         btn(
                 0,

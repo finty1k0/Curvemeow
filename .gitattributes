@@ -3,3 +3,9 @@
 # are changed when only line endings change.
 src/generated/**/.cache/cache text eol=lf
 src/generated/**/*.json text eol=lf
+
+*.mpd text eol=crlf
+*.nbt binary
+*.png binary
+gradlew text eol=lf
+*.bat text eol=crlf

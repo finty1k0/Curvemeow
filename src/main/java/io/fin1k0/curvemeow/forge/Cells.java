@@ -56,7 +56,8 @@ public final class Cells {
     }
 
     public static Cell get(BlockGetter level, BlockPos p) {
-        if(level instanceof net.minecraft.world.level.chunk.LevelChunk chunk)level=chunk.getLevel();
+        if (level instanceof net.minecraft.world.level.chunk.LevelChunk chunk)
+            level = chunk.getLevel();
         if (level instanceof RegionView region) level = region.curvemeow$level();
         if (!(level instanceof Level l)) return null;
         Cells cells = LEVELS.get(l);

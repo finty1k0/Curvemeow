@@ -55,12 +55,12 @@ public final class Library {
         if (text.stripLeading().startsWith("0 FILE")) return Mpd.read(text);
         String header =
                 "0 FILE main.ldr\n"
-                    + "0 !MESHTILES VERSION 3\n"
-                    + "0 !MESHTILES SCALE 1048576\n"
-                    + "0 !MESHTILES TEMPLATE SHAPE\n"
-                    + "1 7 0 0 0 1 0 0 0 1 0 0 0 1 paste.ldr\n"
-                    + "0 FILE paste.ldr\n"
-                    + "0 !MESHTILES SHAPE ";
+                        + "0 !MESHTILES VERSION 3\n"
+                        + "0 !MESHTILES SCALE 1048576\n"
+                        + "0 !MESHTILES TEMPLATE SHAPE\n"
+                        + "1 7 0 0 0 1 0 0 0 1 0 0 0 1 paste.ldr\n"
+                        + "0 FILE paste.ldr\n"
+                        + "0 !MESHTILES SHAPE ";
         try {
             return Mpd.read(
                     header + (solid ? "SOLID AUTO" : "SURFACE SHEET " + thickness) + "\n" + text);

@@ -87,6 +87,7 @@ public final class Tool {
         var lines = new ArrayList<String>();
         lines.add(
                 "CurveMeow   ·   "
+                        + (draft.multi() ? "跨格 " : "")
                         + draft.mode
                         + "   /   "
                         + (draft.corners == 3 ? "TRI" : "QUAD")

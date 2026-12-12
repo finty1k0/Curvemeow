@@ -41,15 +41,17 @@ abstract class StateMixin {
                                 b.hi().z()));
     }
 
-    @Inject(method="getLightBlock",at=@At("HEAD"),cancellable=true)
-    private void curvemeow$light(BlockGetter level,BlockPos p,CallbackInfoReturnable<Integer> result){
-        var cell=Cells.matching(level,p,(BlockState)(Object)this);
-        if(cell!=null)result.setReturnValue(cell.mesh().solid()?1:0);
+    @Inject(method = "getLightBlock", at = @At("HEAD"), cancellable = true)
+    private void curvemeow$light(
+            BlockGetter level, BlockPos p, CallbackInfoReturnable<Integer> result) {
+        var cell = Cells.matching(level, p, (BlockState) (Object) this);
+        if (cell != null) result.setReturnValue(cell.mesh().solid() ? 1 : 0);
     }
 
-    @Inject(method="getShadeBrightness",at=@At("HEAD"),cancellable=true)
-    private void curvemeow$shade(BlockGetter level,BlockPos p,CallbackInfoReturnable<Float> result){
-        if(Cells.matching(level,p,(BlockState)(Object)this)!=null)result.setReturnValue(1f);
+    @Inject(method = "getShadeBrightness", at = @At("HEAD"), cancellable = true)
+    private void curvemeow$shade(
+            BlockGetter level, BlockPos p, CallbackInfoReturnable<Float> result) {
+        if (Cells.matching(level, p, (BlockState) (Object) this) != null) result.setReturnValue(1f);
     }
 
     @Inject(method = "isSolidRender", at = @At("HEAD"), cancellable = true)
