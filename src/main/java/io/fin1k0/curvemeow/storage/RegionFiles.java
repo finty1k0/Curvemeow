@@ -85,6 +85,26 @@ public final class RegionFiles {
         }
     }
 
+    Set<Region> existing(String dimension) throws IOException {
+        recover();
+        Set<Region> found = new HashSet<>();
+        if (Files.isDirectory(dir))
+            try (var stream = Files.newDirectoryStream(dir, "r.*")) {
+                for (Path path : stream) {
+                    String name = path.getFileName().toString();
+                    if (name.matches("r[.]-?[0-9]+[.]-?[0-9]+[.]mpd[.]zst([.]bak)?")) {
+                        var keys = name.split("[.]");
+                        found.add(
+                                new Region(
+                                        dimension,
+                                        Integer.parseInt(keys[1]),
+                                        Integer.parseInt(keys[2])));
+                    }
+                }
+            }
+        return found;
+    }
+
     public Map<V, Entry> load(Region region) throws IOException {
         recover();
         Path path = dir.resolve(region.name()), backup = dir.resolve(region.name() + ".bak");

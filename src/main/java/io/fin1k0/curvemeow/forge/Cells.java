@@ -3,6 +3,7 @@ package io.fin1k0.curvemeow.forge;
 import io.fin1k0.curvemeow.collision.*;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.templates.Design;
+import io.fin1k0.curvemeow.templates.Mpd.Group;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.*;
@@ -126,7 +127,20 @@ public final class Cells {
         return positions;
     }
 
+    // Server metadata only. Plain grouped blocks never acquire a custom model or hull.
+    private final Map<BlockPos, Group> groups = new HashMap<>();
+
+    public Group group(BlockPos p) {
+        return groups.get(p);
+    }
+
+    public void group(BlockPos p, Group g) {
+        if (g == null) groups.remove(p);
+        else groups.put(p.immutable(), g);
+    }
+
     public void unload(long key) {
+        groups.keySet().removeIf(p -> ChunkPos.asLong(p) == key);
         chunks.remove(key);
         epochs.remove(key);
         removed.keySet().removeIf(p -> ChunkPos.asLong(p) == key);

@@ -24,7 +24,9 @@ abstract class ChunkMixin {
         var chunk = (LevelChunk) (Object) this;
         if (!(chunk.getLevel() instanceof ServerLevel l) || !l.getServer().isSameThread()) return;
         var old = Cells.get(l, p);
-        if (old != null && chunk.getBlockState(p).getBlock() != old.block())
+        if (old != null || Cells.of(l).group(p) != null) {
+            Cells.of(l).group(p, null);
             WorldSync.publish(l, Collections.singletonMap(p.immutable(), null));
+        }
     }
 }

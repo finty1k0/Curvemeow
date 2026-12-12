@@ -57,6 +57,48 @@ public final class RegionStore implements AutoCloseable {
                 });
     }
 
+    // The reverse index is only a cache. Rebuild it once on the first group query,
+    // using in-memory snapshots for dirty regions and discarding unrelated file contents.
+    private Map<UUID, Map<Region, Integer>> groups;
+
+    private static void index(
+            Map<UUID, Map<Region, Integer>> target, Region region, Entry e, int delta) {
+        if (e == null || e.group() == null) return;
+        UUID id = e.group().id();
+        var counts = target.computeIfAbsent(id, k -> new HashMap<>());
+        if (counts.merge(region, delta, Integer::sum) == 0) counts.remove(region);
+        if (counts.isEmpty()) target.remove(id);
+    }
+
+    public Map<V, Entry> members(String dimension, UUID id) {
+        if (groups == null) {
+            Map<UUID, Map<Region, Integer>> rebuilt = new HashMap<>();
+            try {
+                Set<Region> keys = io.submit(() -> files.existing(dimension)).get();
+                keys.addAll(regions.keySet());
+                for (Region key : keys) {
+                    Map<V, Entry> entries = regions.get(key);
+                    if (entries == null) entries = io.submit(() -> files.load(key)).get();
+                    entries.values().forEach(e -> index(rebuilt, key, e, 1));
+                }
+            } catch (Exception e) {
+                throw new IllegalStateException("Cannot rebuild group index", e);
+            }
+            groups = rebuilt;
+        }
+        Map<V, Entry> found = new TreeMap<>();
+        for (Region key : groups.getOrDefault(id, Map.of()).keySet())
+            region(key)
+                    .forEach(
+                            (p, e) -> {
+                                if (e.group() != null && id.equals(e.group().id())) found.put(p, e);
+                            });
+        for (var e : found.values())
+            if (e.group().size() != found.size())
+                throw new IllegalArgumentException("Missing or inconsistent group members: " + id);
+        return Collections.unmodifiableMap(found);
+    }
+
     public Map<V, Entry> chunk(Region region, int x, int z) {
         region(region);
         return byChunk.getOrDefault(new Chunk(x, z), Map.of());
@@ -64,6 +106,10 @@ public final class RegionStore implements AutoCloseable {
 
     public void change(Region region, V p, Entry value) {
         var m = region(region);
+        if (groups != null) {
+            index(groups, region, m.get(p), -1);
+            index(groups, region, value, 1);
+        }
         var index = byChunk.computeIfAbsent(Chunk.at(p), key -> new HashMap<>());
         if (value == null) {
             m.remove(p);

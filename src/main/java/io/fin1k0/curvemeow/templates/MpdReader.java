@@ -16,7 +16,8 @@ final class MpdReader {
 
     private record Edge(V a, V mid, V b) {}
 
-    private record Placement(V p, String block, String history, long rev, String name) {}
+    private record Placement(
+            V p, String block, String history, long rev, String name, Group group) {}
 
     private final Map<String, List<Row>> files = new LinkedHashMap<>();
     private final Map<String, Map<Integer, V>> cells = new HashMap<>();
@@ -100,7 +101,7 @@ final class MpdReader {
     }
 
     private void parse(List<Row> main, Region region) {
-        boolean version = false, scale = false, kind = false;
+        boolean version = false, grouped = false, scale = false, kind = false;
         String recipe = null;
         String[] block = null;
         List<Placement> places = new ArrayList<>();
@@ -110,7 +111,8 @@ final class MpdReader {
             if (block != null) check(t[0].equals("1"), "mpd.block");
             switch (t[0]) {
                 case "VERSION" -> {
-                    check(!version && t[1].equals("3"), "mpd.version");
+                    grouped = region != null && t[1].equals("4");
+                    check(!version && (grouped || t[1].equals("3")), "mpd.version");
                     version = true;
                 }
                 case "SCALE" -> {
@@ -127,8 +129,23 @@ final class MpdReader {
                     if (t[1].equals("RECIPE")) recipe = t[2];
                     else check(t[1].equals("SHAPE"), "mpd.kind");
                 }
+                case "MEMBER" -> {
+                    check(grouped && t.length == 8, "mpd.block");
+                    V p = new V(n(t[5]), n(t[6]), n(t[7]));
+                    long rev = Long.parseLong(t[2]);
+                    check(
+                            rev >= 0 && p.x() >= 0 && p.x() < 512 && p.z() >= 0 && p.z() < 512,
+                            "mpd.position");
+                    var entry =
+                            new Entry(
+                                    t[1],
+                                    rev,
+                                    Design.CUBE,
+                                    new Group(UUID.fromString(t[3]), n(t[4])));
+                    check(entries.put(p.plus(region.origin()), entry) == null, "mpd.duplicate_pos");
+                }
                 case "BLOCK" -> {
-                    check(region != null && t.length == 4, "BLOCK");
+                    check(region != null && (t.length == 4 || grouped && t.length == 6), "BLOCK");
                     block = t;
                 }
                 case "1" -> {
@@ -142,7 +159,12 @@ final class MpdReader {
                         check(p.equals(V.ZERO), "mpd.origin");
                         places.add(
                                 new Placement(
-                                        p, "", recipe == null ? "-" : recipe, 0, name(t[14])));
+                                        p,
+                                        "",
+                                        recipe == null ? "-" : recipe,
+                                        0,
+                                        name(t[14]),
+                                        null));
                     } else {
                         check(
                                 block != null
@@ -159,7 +181,10 @@ final class MpdReader {
                                         block[1],
                                         block[2],
                                         rev,
-                                        name(t[14])));
+                                        name(t[14]),
+                                        block.length == 6
+                                                ? new Group(UUID.fromString(block[4]), n(block[5]))
+                                                : null));
                     }
                     block = null;
                 }
@@ -195,7 +220,9 @@ final class MpdReader {
             var history = histories.get(p.history);
             check(history != null, "mpd.history");
             Design d = new Design(model(p.name, false), history);
-            check(entries.put(p.p, new Entry(p.block, p.rev, d)) == null, "mpd.duplicate_pos");
+            check(
+                    entries.put(p.p, new Entry(p.block, p.rev, d, p.group)) == null,
+                    "mpd.duplicate_pos");
             if (region == null) template = new Template(d, recipe != null);
         }
         if (region == null)

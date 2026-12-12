@@ -73,7 +73,10 @@ public final class WorldStorage {
                             .warn("CurveMeow skipped mismatched {} at {}", value.block(), p);
                     continue;
                 }
-                cells.put(p, new Cells.Cell(b, value.design(), value.revision()));
+                cells.group(p, value.group());
+                if (value.design().equals(io.fin1k0.curvemeow.templates.Design.CUBE))
+                    cells.update(p, null, value.revision());
+                else cells.put(p, new Cells.Cell(b, value.design(), value.revision()));
             }
         } catch (RuntimeException e) {
             report(l, e);
@@ -89,19 +92,23 @@ public final class WorldStorage {
     public static void changed(ServerLevel l, Map<BlockPos, Cells.Cell> changes) {
         var store = store(l);
         for (BlockPos p : changes.keySet()) store.region(region(l, p));
+        Cells cells = Cells.of(l);
         changes.forEach(
-                (p, c) ->
-                        store.change(
-                                region(l, p),
-                                Cells.v(p),
-                                c == null
-                                        ? null
-                                        : new Entry(
-                                                BuiltInRegistries.BLOCK
-                                                        .getKey(c.block())
-                                                        .toString(),
-                                                c.revision(),
-                                                c.design())));
+                (p, c) -> {
+                    Group group = cells.group(p);
+                    var block = l.getBlockState(p).getBlock();
+                    var entry =
+                            c == null && group == null
+                                    ? null
+                                    : new Entry(
+                                            BuiltInRegistries.BLOCK.getKey(block).toString(),
+                                            cells.revision(p) + 1,
+                                            c == null
+                                                    ? io.fin1k0.curvemeow.templates.Design.CUBE
+                                                    : c.design(),
+                                            group);
+                    store.change(region(l, p), Cells.v(p), entry);
+                });
     }
 
     @SubscribeEvent

@@ -8,7 +8,7 @@ import io.fin1k0.curvemeow.geometry.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** LDraw MPD with self-contained !MESHTILES v3 subfiles. */
+/** LDraw MPD with v3 templates and v4 regions. */
 public final class Mpd {
     public record Region(String dimension, int x, int z) {
         public static Region at(String dimension, int x, int z) {
@@ -24,7 +24,18 @@ public final class Mpd {
         }
     }
 
-    public record Entry(String block, long revision, Design design) {}
+    public record Group(UUID id, int size) {
+        public Group {
+            Objects.requireNonNull(id);
+            if (size < 1 || size > 256) throw new IllegalArgumentException("Invalid member count");
+        }
+    }
+
+    public record Entry(String block, long revision, Design design, Group group) {
+        public Entry(String block, long revision, Design design) {
+            this(block, revision, design, null);
+        }
+    }
 
     public record Template(Design design, boolean recipe) {
         public Design apply(Design current) {
@@ -36,15 +47,22 @@ public final class Mpd {
 
     static final String META = "0 !MESHTILES ";
     public static final int TEMPLATE_LIMIT = 2 << 20, REGION_LIMIT = 64 << 20;
-    private final StringBuilder header =
-            new StringBuilder(
-                    "0 FILE main.ldr\n0 CurveMeow\n"
-                            + META
-                            + "VERSION 3\n"
-                            + META
-                            + "SCALE "
-                            + S
-                            + "\n");
+    private final StringBuilder header;
+
+    private Mpd(int version) {
+        header =
+                new StringBuilder(
+                        "0 FILE main.ldr\n0 CurveMeow\n"
+                                + META
+                                + "VERSION "
+                                + version
+                                + "\n"
+                                + META
+                                + "SCALE "
+                                + S
+                                + "\n");
+    }
+
     private final StringBuilder refs = new StringBuilder(), body = new StringBuilder();
     private final Map<Form, String> shapes = new LinkedHashMap<>();
     private final Map<Form, String> patches = new LinkedHashMap<>();
@@ -53,7 +71,7 @@ public final class Mpd {
 
     public static String template(Design d, boolean recipe) {
         if (recipe && d.history().isEmpty()) throw new Problem("history.empty");
-        Mpd m = new Mpd();
+        Mpd m = new Mpd(3);
         m.header
                 .append(META)
                 .append(recipe ? "TEMPLATE RECIPE " + m.history(d) : "TEMPLATE SHAPE")
@@ -63,12 +81,28 @@ public final class Mpd {
     }
 
     public static String region(Region region, Map<V, Entry> records) {
-        Mpd m = new Mpd();
+        Mpd m = new Mpd(4);
         m.header.append(
                 META + "REGION " + region.dimension + " " + region.x + " " + region.z + "\n");
         new TreeMap<>(records)
                 .forEach(
                         (p, e) -> {
+                            if (e.group != null && e.design.equals(Design.CUBE)) {
+                                m.header.append(
+                                        META
+                                                + "MEMBER "
+                                                + e.block
+                                                + " "
+                                                + e.revision
+                                                + " "
+                                                + e.group.id
+                                                + " "
+                                                + e.group.size
+                                                + " "
+                                                + ints(p.minus(region.origin()))
+                                                + "\n");
+                                return;
+                            }
                             m.header.append(
                                     META
                                             + "BLOCK "
@@ -77,6 +111,9 @@ public final class Mpd {
                                             + m.history(e.design)
                                             + " "
                                             + e.revision
+                                            + (e.group == null
+                                                    ? ""
+                                                    : " " + e.group.id + " " + e.group.size)
                                             + "\n");
                             m.place(p.minus(region.origin()), e.design.shape());
                         });
