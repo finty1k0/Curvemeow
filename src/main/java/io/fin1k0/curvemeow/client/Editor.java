@@ -111,8 +111,7 @@ final class Editor {
         if (session.preview != null || session.pending != null) return;
         session.lock();
         session.draft.select();
-        if (session.draft.active == null && session.draft.points.isEmpty())
-            say(tr("draft.added", EditorKeys.label(GLFW_KEY_TAB)));
+        if (session.draft.active == null && session.draft.points.isEmpty()) say(tr("draft.added"));
     }
 
     void reopen() {
@@ -149,6 +148,21 @@ final class Editor {
         session.draft.mode = Draft.Mode.SHEET;
         session.draft.across = true;
         session.draft.reopen(source.map(v -> v.minus(part.delta())));
+    }
+
+    void direct(BlockPos target, Action action, String payload) {
+        if (session.hasWork()) throw new Problem("tool.unfinished");
+        session.enabled = true;
+        session.editingLevel = session.mc.level;
+        var id = UUID.randomUUID();
+        Wire.send(
+                new Wire.Request(
+                        id,
+                        WorldQueries.dim(session.mc.level),
+                        action,
+                        List.of(Wire.Target.at(session.mc.level, target)),
+                        payload));
+        session.pending = id;
     }
 
     void send(boolean undo) {

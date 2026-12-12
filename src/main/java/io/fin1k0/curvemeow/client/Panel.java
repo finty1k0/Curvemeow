@@ -76,57 +76,29 @@ final class Panel extends Screen {
 
     protected void init() {
         left = width / 2 - 149;
-        top = height / 2 - 72;
+        top = height / 2 - 55;
         name =
                 addRenderableWidget(
                         new EditBox(
                                 font,
                                 left + 2,
-                                top + 89,
+                                top + 45,
                                 193,
                                 18,
                                 Component.literal(tr("panel.name"))));
         name.setMaxLength(48);
         name.setValue(lastName);
-        btn(0, 0, tr("mode.cut"), () -> mode(Draft.Mode.CUT));
-        btn(1, 0, tr("mode.add"), () -> mode(Draft.Mode.ADD));
-        btn(2, 0, tr("mode.sheet"), () -> mode(Draft.Mode.SHEET));
         btn(
                 0,
-                1,
-                session.draft.corners == 3 ? tr("panel.triangle") : tr("panel.quad"),
-                () -> {
-                    session.toggleCorners();
-                    rebuildWidgets();
-                });
-        btn(
-                1,
-                1,
-                session.draft.curved ? tr("panel.curve") : tr("panel.flat"),
-                () -> {
-                    session.cancelPreview();
-                    session.draft.toggleCurve();
-                    rebuildWidgets();
-                });
-        btn(
-                2,
-                1,
-                session.draft.multi() ? tr("panel.multi") : tr("panel.single"),
+                0,
+                tr("panel.multi_toggle", toggle(session.draft.multi())),
                 () -> {
                     session.toggleAcross();
                     rebuildWidgets();
                 });
         btn(
-                0,
-                2,
-                tr("panel.grid", session.draft.grid),
-                () -> {
-                    session.draft.changeGrid(1);
-                    rebuildWidgets();
-                });
-        btn(
                 1,
-                2,
+                0,
                 tr("panel.project", toggle(session.draft.project)),
                 () -> {
                     session.draft.project = !session.draft.project;
@@ -134,18 +106,31 @@ final class Panel extends Screen {
                 });
         btn(
                 2,
-                2,
+                0,
+                tr("panel.sheet_toggle", toggle(session.draft.mode == Draft.Mode.SHEET)),
+                () -> {
+                    session.cancelPreview();
+                    session.draft.mode =
+                            session.draft.mode == Draft.Mode.SHEET
+                                    ? Draft.Mode.CUT
+                                    : Draft.Mode.SHEET;
+                    rebuildWidgets();
+                });
+        btn(0, 1, tr("panel.text"), () -> session.mc.setScreen(new TextPanel()));
+        btn(
+                1,
+                1,
                 tr("panel.reopen"),
                 () -> {
                     editor.reopen();
                     enter();
                 });
-        btn(0, 3, tr("panel.text"), () -> session.mc.setScreen(new TextPanel()));
         btn(
+                2,
                 1,
-                3,
                 tr("panel.ramp"),
                 () -> {
+                    if (session.hasWork()) throw new Problem("tool.unfinished");
                     var patch =
                             Form.patch(
                                     List.of(
@@ -159,15 +144,7 @@ final class Panel extends Screen {
                 });
         btn(
                 2,
-                3,
-                tr("panel.restore"),
-                () -> {
-                    editor.previews.restore();
-                    enter();
-                });
-        btn(
                 2,
-                4,
                 tr("panel.next"),
                 () -> {
                     var names = library.list();
@@ -175,13 +152,14 @@ final class Panel extends Screen {
                     lastName = names.get((names.indexOf(lastName) + 1) % names.size());
                     name.setValue(lastName);
                 });
-        btn(0, 5, tr("panel.recipe"), () -> save(true));
-        btn(1, 5, tr("panel.shape"), () -> save(false));
+        btn(0, 3, tr("panel.recipe"), () -> save(true));
+        btn(1, 3, tr("panel.shape"), () -> save(false));
         btn(
                 2,
-                5,
+                3,
                 tr("panel.apply"),
                 () -> {
+                    if (session.hasWork()) throw new Problem("tool.unfinished");
                     var t = library.load(lastName);
                     editor.previews.apply(
                             new Mpd.Template(
@@ -190,7 +168,7 @@ final class Panel extends Screen {
                 });
         btn(
                 0,
-                6,
+                4,
                 tr("panel.rotation", rotation + 1),
                 () -> {
                     rotation = (rotation + 1) % 24;
@@ -198,66 +176,26 @@ final class Panel extends Screen {
                 });
         btn(
                 1,
-                6,
+                4,
                 tr("panel.mirror", toggle(mirror)),
                 () -> {
                     mirror = !mirror;
                     rebuildWidgets();
                 });
-        btn(
-                2,
-                6,
-                tr("panel.undo"),
-                () -> {
-                    editor.send(true);
-                    enter();
-                });
-        btn(
-                0,
-                7,
-                tr("panel.exit"),
-                () -> {
-                    session.stop();
-                    enter();
-                });
-        btn(
-                1,
-                7,
-                tr("panel.clear"),
-                () -> {
-                    session.reset();
-                    enter();
-                });
-        btn(2, 7, tr("panel.resume"), this::enter);
-    }
-
-    private void mode(Draft.Mode mode) {
-        session.mode(mode);
-        enter();
+        btn(2, 4, tr("panel.resume"), this::enter);
     }
 
     @Override
     public void render(GuiGraphics g, int x, int y, float delta) {
         renderBackground(g);
-        g.fill(left - 6, top - 30, left + 304, top + 195, 0xcb0b1920);
-        g.drawString(
-                font, "CurveMeow   /   " + modeName(session.draft.mode), left, top - 24, 0x76f2cf);
-        g.drawString(
-                font,
-                tr(
-                        "panel.keys",
-                        EditorKeys.label(GLFW_KEY_N),
-                        EditorKeys.label(GLFW_KEY_TAB),
-                        EditorKeys.label(GLFW_KEY_ENTER)),
-                left,
-                top - 12,
-                0xccdee6);
+        g.fill(left - 6, top - 21, left + 304, top + 131, 0xea101d26);
+        g.drawString(font, tr("panel.advanced"), left, top - 15, 0x76f2cf);
         super.render(g, x, y, delta);
         g.drawString(
                 font,
-                font.plainSubstrByWidth(message.isEmpty() ? tr("panel.info") : message, 296),
+                font.plainSubstrByWidth(message.isEmpty() ? tr("panel.files") : message, 296),
                 left,
-                top + 180,
+                top + 115,
                 0xffcf83);
     }
 

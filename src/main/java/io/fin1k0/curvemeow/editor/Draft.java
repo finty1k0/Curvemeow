@@ -134,6 +134,33 @@ public final class Draft {
         unlock();
     }
 
+    /** Remove only draft geometry. Ray is in coordinates local to the selected cell. */
+    public void erase(V eye, V ray, boolean last) {
+        if (!points.isEmpty() || active != null) {
+            points.clear();
+            active = null;
+            unlock();
+            return;
+        }
+        int index = last ? faces.size() - 1 : -1;
+        if (!last) {
+            double distance = Double.POSITIVE_INFINITY;
+            for (int i = faces.size() - 1; i >= 0; i--) {
+                Face face = faces.get(i);
+                for (Tri t : face.tessellate(face.divisions())) {
+                    double hit = t.ray(eye, ray);
+                    if (hit < distance) {
+                        distance = hit;
+                        index = i;
+                    }
+                }
+            }
+        }
+        if (index < 0) throw new Problem("tool.no_face");
+        faces.remove(index);
+        unlock();
+    }
+
     public void back() {
         unlock();
         if (!points.isEmpty()) {

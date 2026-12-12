@@ -4,6 +4,8 @@ import static io.fin1k0.curvemeow.client.Labels.*;
 
 import static org.lwjgl.glfw.GLFW.*;
 
+import io.fin1k0.curvemeow.item.ToolKind;
+
 import net.minecraft.client.KeyMapping;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.api.distmarker.Dist;
@@ -17,6 +19,7 @@ public final class Tool {
     private static final Editor editor = Editor.INSTANCE;
     private static final EditSession session = editor.session;
 
+    private static boolean held;
     static final KeyMapping PANEL =
             new KeyMapping("key.curvemeow.open", GLFW_KEY_K, "key.categories.curvemeow");
 
@@ -35,6 +38,7 @@ public final class Tool {
     @SubscribeEvent
     public static void tickEnd(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
+        if (!session.mc.options.keyUse.isDown()) held = false;
         editor.tick();
         while (PANEL.consumeClick()) {
             if (session.mc.player == null || session.mc.screen != null) continue;
@@ -42,6 +46,7 @@ public final class Tool {
                 editor.say(tr("hud.creative"));
                 continue;
             }
+            if (session.pending != null) continue;
             session.enabled = true;
             editor.tick();
             session.mc.setScreen(new Panel());
@@ -55,16 +60,21 @@ public final class Tool {
 
     @SubscribeEvent
     public static void use(InputEvent.InteractionKeyMappingTriggered e) {
-        if (!session.enabled || session.mc.screen != null || !e.isUseItem()) return;
+        var mc = session.mc;
+        if (mc.player == null || mc.screen != null || !e.isUseItem()) return;
+        ToolKind kind = ToolKind.of(mc.player.getMainHandItem());
+        if (kind == null) return;
         e.setCanceled(true);
         e.setSwingHand(false);
-        if (e.getHand() == InteractionHand.MAIN_HAND) editor.attempt(editor::right);
-    }
-
-    @SubscribeEvent
-    public static void scroll(InputEvent.MouseScrollingEvent e) {
-        if (!session.enabled || session.mc.screen != null) return;
-        e.setCanceled(true);
-        session.draft.changeGrid(e.getScrollDelta() > 0 ? 1 : -1);
+        if (e.getHand() != InteractionHand.MAIN_HAND || held) return;
+        held = true;
+        if (!mc.player.isCreative()) {
+            editor.say(tr("hud.creative"));
+            return;
+        }
+        editor.attempt(
+                () ->
+                        ToolActions.use(
+                                kind, mc.player.isShiftKeyDown() || mc.options.keyShift.isDown()));
     }
 }

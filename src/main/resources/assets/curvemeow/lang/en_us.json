@@ -1,5 +1,5 @@
 {
-  "key.curvemeow.open": "Open CurveMeow editor",
+  "key.curvemeow.open": "CurveMeow advanced tools",
   "key.curvemeow.left": "Left",
   "key.curvemeow.right": "Right",
   "key.curvemeow.up": "Up / away",
@@ -198,7 +198,7 @@
   "curvemeow.hud.pick": "RMB pick   Arrows move   %s preview",
   "curvemeow.hud.panel": "%s panel   Ctrl+%s undo   Esc back",
   "curvemeow.hud.wait": "Waiting for server…",
-  "curvemeow.draft.added": "Face added. Press %s to preview or keep drawing.",
+  "curvemeow.draft.added": "Face added. Keep drawing or pick Cut / Fill.",
   "curvemeow.draft.finish": "Right-click to finish this face",
   "curvemeow.draft.no_face": "No editable surface",
   "curvemeow.draft.recipe": "Use a recipe to edit a solid",
@@ -244,5 +244,21 @@
   "item.curvemeow.restore.extra": "Ctrl + Z undoes the last edit.",
   "item.curvemeow.template": "Template",
   "item.curvemeow.template.use": "Right-click to apply a saved recipe.",
-  "item.curvemeow.template.extra": "Shift + right-click to save or replace."
+  "item.curvemeow.template.extra": "Shift + right-click to save or replace.",
+  "curvemeow.tool.no_face": "Aim at a draft face or Shift + right-click for the last one.",
+  "curvemeow.tool.unfinished": "Finish or clear the draft first.",
+  "curvemeow.tool.original": "This block is already intact.",
+  "curvemeow.tool.exited": "Exited block editing.",
+  "curvemeow.tool.selected": "Editing %s · Pick a triangle or quad pen.",
+  "curvemeow.tool.erased": "Draft face cleared.",
+  "curvemeow.tool.draw": "Draw a face first.",
+  "curvemeow.tool.blank": "Empty template. Shift + right-click a carved block.",
+  "curvemeow.tool.back": "Press Esc to leave the preview first.",
+  "curvemeow.tool.confirm": "Right-click to confirm · Shift + right-click to cycle",
+  "curvemeow.tool.ready": "Choose a pen, a chisel or a trowel.",
+  "curvemeow.tool.more": "%s extras   Ctrl+%s undo   Esc back",
+  "curvemeow.panel.advanced": "Advanced tools",
+  "curvemeow.panel.multi_toggle": "Multi-block %s",
+  "curvemeow.panel.sheet_toggle": "Sheet %s",
+  "curvemeow.panel.files": "File templates · Enter to confirm preview"
 }

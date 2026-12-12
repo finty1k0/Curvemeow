@@ -88,6 +88,8 @@ final class TextPanel extends Screen {
                 2,
                 tr("text.preview"),
                 () -> {
+                    if (session.hasWork())
+                        throw new io.fin1k0.curvemeow.diagnostic.Problem("tool.unfinished");
                     editor.previews.apply(
                             Library.paste(
                                     text.getValue(),

@@ -1,5 +1,5 @@
 {
-  "key.curvemeow.open": "打开 CurveMeow 工具面板",
+  "key.curvemeow.open": "CurveMeow 进阶工具",
   "key.curvemeow.left": "向左",
   "key.curvemeow.right": "向右",
   "key.curvemeow.up": "向上 / 远离",
@@ -198,7 +198,7 @@
   "curvemeow.hud.pick": "右键选点   方向键移动   %s 预览",
   "curvemeow.hud.panel": "%s 面板   Ctrl+%s 撤销   Esc 返回",
   "curvemeow.hud.wait": "等待服务端确认…",
-  "curvemeow.draft.added": "面片已加入 · %s 预览，或继续建面",
+  "curvemeow.draft.added": "已添加面。继续绘制或使用切削凿 / 补扩铲。",
   "curvemeow.draft.finish": "请右键确认当前面",
   "curvemeow.draft.no_face": "没有可编辑的插值面",
   "curvemeow.draft.recipe": "实体请通过切法继续编辑",
@@ -244,5 +244,21 @@
   "item.curvemeow.restore.extra": "Ctrl + Z 撤销上次操作。",
   "item.curvemeow.template": "模板",
   "item.curvemeow.template.use": "右键应用已保存的切补模板。",
-  "item.curvemeow.template.extra": "Shift + 右键保存或替换模板。"
+  "item.curvemeow.template.extra": "Shift + 右键保存或替换模板。",
+  "curvemeow.tool.no_face": "请瞄准草稿面，或 Shift + 右键删除最后一面。",
+  "curvemeow.tool.unfinished": "请先提交或清空当前草稿。",
+  "curvemeow.tool.original": "方块已经是原样。",
+  "curvemeow.tool.exited": "已退出方块编辑。",
+  "curvemeow.tool.selected": "开始编辑 %s · 请使用三角面笔或四边面笔。",
+  "curvemeow.tool.erased": "已删除草稿面。",
+  "curvemeow.tool.draw": "请先绘制面。",
+  "curvemeow.tool.blank": "空模板。请 Shift + 右键已切补的方块。",
+  "curvemeow.tool.back": "请先按 Esc 退出预览。",
+  "curvemeow.tool.confirm": "右键确认 · Shift + 右键切换区域",
+  "curvemeow.tool.ready": "选用面笔、切削凿或补扩铲。",
+  "curvemeow.tool.more": "%s 进阶   Ctrl+%s 撤销   Esc 返回",
+  "curvemeow.panel.advanced": "进阶工具",
+  "curvemeow.panel.multi_toggle": "跨格 %s",
+  "curvemeow.panel.sheet_toggle": "开放面 %s",
+  "curvemeow.panel.files": "文件模板 · Enter 提交预览"
 }

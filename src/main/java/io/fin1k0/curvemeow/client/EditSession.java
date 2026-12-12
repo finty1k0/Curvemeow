@@ -16,7 +16,7 @@ import java.util.*;
 final class EditSession {
     final Draft draft = new Draft();
     final Minecraft mc = Minecraft.getInstance();
-    boolean enabled;
+    boolean enabled, pinned;
     BlockPos target, hover;
     Wire.Target original;
     List<Surgery.Choice> choices = List.of();
@@ -29,6 +29,7 @@ final class EditSession {
     void reset() {
         draft.clear();
         target = null;
+        pinned = false;
         original = null;
         old = Map.of();
         cancelPreview();
@@ -65,30 +66,35 @@ final class EditSession {
     void reply(Wire.Reply r) {
         if (!r.id().equals(pending)) return;
         pending = null;
-        if (r.accepted()) reset();
-        else if (target != null && r.status() == Wire.Status.CONFLICT) {
+        if (r.accepted()) {
+            BlockPos keep = pinned ? target : null;
+            reset();
+            if (keep != null && mc.level != null) select(keep);
+        } else if (target != null && r.status() == Wire.Status.CONFLICT) {
             original = Wire.Target.at(mc.level, target);
             cancelPreview();
         }
     }
 
-    void mode(Draft.Mode mode) {
-        if (draft.mode != mode) {
-            reset();
-            draft.mode = mode;
-        }
+    boolean hasWork() {
+        return preview != null
+                || draft.active != null
+                || !draft.points.isEmpty()
+                || !draft.faces.isEmpty();
+    }
+
+    void select(BlockPos pos) {
+        enabled = true;
+        editingLevel = mc.level;
+        hover = pos;
+        target = pos;
+        original = Wire.Target.at(mc.level, pos);
+        pinned = true;
     }
 
     void toggleAcross() {
-        if (!draft.points.isEmpty() || !draft.faces.isEmpty()) throw new Problem("panel.empty");
-        reset();
+        if (hasWork()) throw new Problem("panel.empty");
         draft.across = !draft.across;
         if (draft.across) draft.curved = true;
-    }
-
-    void toggleCorners() {
-        if (!draft.points.isEmpty()) throw new Problem("panel.points");
-        cancelPreview();
-        draft.corners = 7 - draft.corners;
     }
 }

@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.*;
 
 import io.fin1k0.curvemeow.forge.Cells;
 import io.fin1k0.curvemeow.geometry.*;
+import io.fin1k0.curvemeow.item.ToolKind;
 
 import net.minecraft.client.renderer.*;
 import net.minecraftforge.api.distmarker.Dist;
@@ -36,49 +37,58 @@ public final class EditorOverlay {
         if (!session.enabled || session.mc.screen != null || session.mc.options.hideGui) return;
         var gui = e.getGuiGraphics();
         var lines = new ArrayList<String>();
-        var mode = modeName(session.draft.mode);
+        if (session.target == null) return;
+        var kind = ToolKind.of(session.mc.player.getMainHandItem());
+        var draft = session.draft;
+        var mode = modeName(draft.mode);
         lines.add(
-                "CurveMeow   ·   "
-                        + (session.draft.multi() ? tr("hud.multi", mode) : mode)
-                        + "   /   "
-                        + (session.draft.corners == 3 ? "TRI" : "QUAD")
-                        + (session.draft.curved
-                                ? (session.draft.corners == 3 ? 6 : 9)
-                                : session.draft.corners)
-                        + "   /   1:"
-                        + session.draft.grid);
+                session.target.toShortString()
+                        + "    "
+                        + tr("panel.grid", draft.grid)
+                        + "    "
+                        + (draft.multi() ? tr("hud.multi", mode) : mode));
         if (session.preview != null) {
             lines.add(session.preview.label().getString());
-            lines.add(tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
+            lines.add(
+                    (kind == ToolKind.CUT || kind == ToolKind.ADD) && !draft.faces.isEmpty()
+                            ? tr("tool.confirm")
+                            : tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
         } else {
-            lines.add(
-                    (session.target == null ? tr("hud.aim") : session.target.toShortString())
-                            + "    "
-                            + (session.draft.cursor == null ? "—" : xyz(session.draft.cursor)));
-            String lockLabel =
-                    session.draft.locked()
-                            ? tr(
-                                    "hud.lock",
-                                    axis(session.draft.axes.get(0)),
-                                    axis(session.draft.axes.get(1)),
-                                    axis(session.draft.axes.get(2)))
-                            : tr("hud.free");
-            lines.add(
-                    tr(
-                            "hud.points",
-                            lockLabel,
-                            session.draft.faces.size(),
-                            session.draft.points.size(),
-                            session.draft.corners));
-            lines.add(
-                    session.draft.active != null
-                            ? tr("hud.node", label(GLFW_KEY_N), label(GLFW_KEY_C))
-                            : tr("hud.pick", label(GLFW_KEY_TAB)));
+            if (kind == ToolKind.TRIANGLE || kind == ToolKind.QUAD) {
+                int corners =
+                        draft.points.isEmpty()
+                                ? (kind == ToolKind.TRIANGLE ? 3 : 4)
+                                : draft.corners;
+                lines.add(
+                        (corners == 3 ? "TRI" : "QUAD")
+                                + (draft.curved ? (corners == 3 ? 6 : 9) : corners)
+                                + "    "
+                                + (draft.cursor == null ? "—" : xyz(draft.cursor)));
+                String lockLabel =
+                        session.draft.locked()
+                                ? tr(
+                                        "hud.lock",
+                                        axis(session.draft.axes.get(0)),
+                                        axis(session.draft.axes.get(1)),
+                                        axis(session.draft.axes.get(2)))
+                                : tr("hud.free");
+                lines.add(
+                        tr(
+                                "hud.points",
+                                lockLabel,
+                                session.draft.faces.size(),
+                                session.draft.points.size(),
+                                corners));
+                lines.add(
+                        session.draft.active != null
+                                ? tr("hud.node", label(GLFW_KEY_N), label(GLFW_KEY_C))
+                                : tr("hud.pick", label(GLFW_KEY_TAB)));
+            } else if (kind != null) lines.add(tr("tool.ready"));
         }
         lines.add(
                 session.pending == null
                         ? tr(
-                                "hud.panel",
+                                "tool.more",
                                 Tool.PANEL.getTranslatedKeyMessage().getString(),
                                 label(GLFW_KEY_Z))
                         : tr("hud.wait"));
@@ -94,7 +104,7 @@ public final class EditorOverlay {
     public static void render(RenderLevelStageEvent e) {
         if (!session.enabled
                 || e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
-        var base = session.target == null ? session.hover : session.target;
+        var base = session.target;
         if (base == null) return;
         V eye = Cells.v(e.getCamera().getPosition()), offset = Cells.v(base).minus(eye);
         BufferBuilder out = Tesselator.getInstance().getBuilder();
@@ -107,6 +117,16 @@ public final class EditorOverlay {
         try {
             out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             var pose = e.getPoseStack().last();
+            if (session.target != null) {
+                for (V axis : V.AXES)
+                    for (int i = 0; i < 4; i++) {
+                        int a = V.AXES.indexOf(axis);
+                        V start =
+                                offset.plus(V.AXES.get((a + 1) % 3).mul(i & 1))
+                                        .plus(V.AXES.get((a + 2) % 3).mul(i >> 1));
+                        line(pose, out, start, start.plus(axis), 0x997adbf5);
+                    }
+            }
             if (session.preview != null) {
                 int color = session.preview.removal() ? 0xffff795b : 0xff57f4c5;
                 session.preview
