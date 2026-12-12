@@ -1,26 +1,38 @@
 package io.fin1k0.curvemeow.sync;
 
-import io.fin1k0.curvemeow.client.ClientSync;
 import io.fin1k0.curvemeow.diagnostic.Problem;
+import io.fin1k0.curvemeow.forge.Cells;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.*;
 import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.*;
 import java.util.zip.*;
 
 /** Reliable ordered Forge connection. At most one in-progress message per direction per peer. */
 public final class Wire {
-    public record Target(BlockPos pos, long epoch, long revision, String block) {}
+    public record Target(BlockPos pos, long epoch, long revision, String block) {
+        public static Target at(Level level, BlockPos pos) {
+            Cells cells = Cells.of(level);
+            return new Target(
+                    pos.immutable(),
+                    cells.epoch(ChunkPos.asLong(pos)),
+                    cells.revision(pos),
+                    BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
+        }
+    }
 
     public record Request(
-            UUID id, String dimension, String action, List<Target> targets, String text) {}
+            UUID id, String dimension, Action action, List<Target> targets, String text) {}
 
     public record Update(Target target, String text) {}
 
@@ -57,7 +69,15 @@ public final class Wire {
 
     private record Down(byte[] data) {}
 
-    public static void init() {
+    private static BiConsumer<ServerPlayer, Request> server;
+    private static Consumer<Reply> client;
+
+    public static void onReply(Consumer<Reply> handler) {
+        client = Objects.requireNonNull(handler);
+    }
+
+    public static void init(BiConsumer<ServerPlayer, Request> handler) {
+        server = Objects.requireNonNull(handler);
         BUS.registerMessage(
                 0,
                 Up.class,
@@ -90,7 +110,7 @@ public final class Wire {
         encode(null, r, null);
     }
 
-    static void send(ServerPlayer p, Reply reply) {
+    public static void send(ServerPlayer p, Reply reply) {
         encode(p, null, reply);
     }
 
@@ -127,7 +147,7 @@ public final class Wire {
                 out.writeLong(id.getLeastSignificantBits());
                 string(out, p == null ? r.dimension : reply.dimension);
                 if (p == null) {
-                    string(out, r.action);
+                    string(out, r.action.id());
                     out.writeInt(r.targets.size());
                     for (var t : r.targets) target(out, t);
                     string(out, r.text);
@@ -199,12 +219,12 @@ public final class Wire {
             UUID id = new UUID(in.readLong(), in.readLong());
             String dimension = string(in, 256);
             if (p != null) {
-                String action = string(in, 32);
+                Action action = Action.decode(string(in, 32));
                 int count = in.readInt();
                 if (count < 0 || count > 128) throw new IOException("Too many cells");
                 List<Target> targets = new ArrayList<>();
                 for (int i = 0; i < count; i++) targets.add(target(in));
-                Edits.handle(p, new Request(id, dimension, action, targets, string(in, 2 << 20)));
+                server.accept(p, new Request(id, dimension, action, targets, string(in, 2 << 20)));
             } else {
                 Component message =
                         Objects.requireNonNull(Component.Serializer.fromJson(string(in, 8192)));
@@ -216,8 +236,7 @@ public final class Wire {
                 List<Update> updates = new ArrayList<>();
                 for (int i = 0; i < count; i++)
                     updates.add(new Update(target(in), string(in, 2 << 20)));
-                ClientSync.receive(
-                        new Reply(id, dimension, message, status, snapshot, epoch, updates));
+                client.accept(new Reply(id, dimension, message, status, snapshot, epoch, updates));
             }
         } catch (Exception ex) {
             com.mojang.logging.LogUtils.getLogger().warn("CurveMeow message rejected", ex);

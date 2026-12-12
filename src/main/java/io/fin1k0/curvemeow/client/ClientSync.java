@@ -1,6 +1,7 @@
 package io.fin1k0.curvemeow.client;
 
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.WorldQueries;
 import io.fin1k0.curvemeow.sync.*;
 import io.fin1k0.curvemeow.templates.Mpd;
 
@@ -19,6 +20,17 @@ import java.util.*;
 
 @Mod.EventBusSubscriber(modid = "curvemeow", value = Dist.CLIENT)
 public final class ClientSync {
+    @Mod.EventBusSubscriber(
+            modid = "curvemeow",
+            value = Dist.CLIENT,
+            bus = Mod.EventBusSubscriber.Bus.MOD)
+    public static final class Registration {
+        @SubscribeEvent
+        public static void setup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+            event.enqueueWork(() -> Wire.onReply(ClientSync::receive));
+        }
+    }
+
     @SubscribeEvent
     public static void unload(ChunkEvent.Unload e) {
         if (e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel l)
@@ -28,7 +40,7 @@ public final class ClientSync {
     public static void receive(Wire.Reply r) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
-        if (level == null || !Edits.dim(level).equals(r.dimension())) return;
+        if (level == null || !WorldQueries.dim(level).equals(r.dimension())) return;
         var cells = Cells.of(level);
         Map<BlockPos, Cells.Cell> prepared = new LinkedHashMap<>();
         for (var u : r.updates()) {

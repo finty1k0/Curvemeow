@@ -1,7 +1,7 @@
 package io.fin1k0.curvemeow.mixin;
 
 import io.fin1k0.curvemeow.forge.Cells;
-import io.fin1k0.curvemeow.sync.Edits;
+import io.fin1k0.curvemeow.server.WorldSync;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +25,6 @@ abstract class ChunkMixin {
         if (!(chunk.getLevel() instanceof ServerLevel l) || !l.getServer().isSameThread()) return;
         var old = Cells.get(l, p);
         if (old != null && chunk.getBlockState(p).getBlock() != old.block())
-            Edits.publish(l, Collections.singletonMap(p.immutable(), null));
+            WorldSync.publish(l, Collections.singletonMap(p.immutable(), null));
     }
 }

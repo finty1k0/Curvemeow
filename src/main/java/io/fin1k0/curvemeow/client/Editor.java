@@ -8,6 +8,7 @@ import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
 import io.fin1k0.curvemeow.forge.Cells;
 import io.fin1k0.curvemeow.forge.Messages;
+import io.fin1k0.curvemeow.forge.WorldQueries;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.sync.*;
 import io.fin1k0.curvemeow.templates.*;
@@ -35,7 +36,7 @@ public final class Editor {
     static Preview preview;
 
     record Preview(
-            String action,
+            Action action,
             String payload,
             List<Wire.Target> versions,
             Map<BlockPos, Mesh> meshes,
@@ -102,7 +103,7 @@ public final class Editor {
                                 point,
                                 eye,
                                 draft.grid,
-                                Edits.current(mc.level, p).shape().mesh(),
+                                WorldQueries.current(mc.level, p).shape().mesh(),
                                 draft.project,
                                 radius);
                 draft.cursor =
@@ -119,13 +120,13 @@ public final class Editor {
         if (target == null) {
             if (hover == null) throw new Problem("draft.aim");
             target = hover;
-            original = Edits.target(mc.level, target);
+            original = Wire.Target.at(mc.level, target);
         }
         return target;
     }
 
     static Design current() {
-        return Edits.current(mc.level, lock());
+        return WorldQueries.current(mc.level, lock());
     }
 
     static V vec(Vector3f v) {
@@ -172,7 +173,7 @@ public final class Editor {
         String payload = Mpd.template(new Design(choice.result(), List.of(step)), true);
         preview =
                 new Preview(
-                        "apply",
+                        Action.APPLY,
                         payload,
                         List.of(original),
                         Map.of(target, choice.region()),
@@ -189,7 +190,7 @@ public final class Editor {
         Design next = t.apply(current());
         preview =
                 new Preview(
-                        "apply",
+                        Action.APPLY,
                         Mpd.template(t.design(), t.recipe()),
                         List.of(original),
                         Map.of(target, next.shape().mesh()),
@@ -203,7 +204,7 @@ public final class Editor {
         lock();
         preview =
                 new Preview(
-                        "reset",
+                        Action.RESET,
                         "",
                         List.of(original),
                         Map.of(target, Mesh.CUBE),
@@ -227,12 +228,12 @@ public final class Editor {
             return;
         }
         if (form.mesh().solid()) throw new Problem("draft.recipe");
-        BlockPos anchor = at.subtract(Edits.pos(part.delta()));
+        BlockPos anchor = at.subtract(WorldQueries.pos(part.delta()));
         Map<V, Form> group = new LinkedHashMap<>();
         Map<BlockPos, Form> collected = new LinkedHashMap<>();
         for (V delta : Fragments.split(part.face()).keySet()) {
-            BlockPos p = anchor.offset(Edits.pos(delta));
-            Form f = Edits.current(mc.level, p).shape();
+            BlockPos p = anchor.offset(WorldQueries.pos(delta));
+            Form f = WorldQueries.current(mc.level, p).shape();
             if (f.parts().isEmpty()) throw new Problem("draft.missing", p.toShortString());
             group.put(delta, f);
             collected.put(p, f);
@@ -260,7 +261,7 @@ public final class Editor {
         boolean add = draft.mode == Draft.Mode.ADD;
         if (!surface) selected = (selected + 1) % (add ? 1 : 2);
         for (var entry : pieces.entrySet()) {
-            BlockPos pos = target.offset(Edits.pos(anchor.plus(entry.getKey())));
+            BlockPos pos = target.offset(WorldQueries.pos(anchor.plus(entry.getKey())));
             if (!Cells.allowed(mc.level.getBlockState(pos).getBlock()))
                 throw new Problem("edit.material", pos.toShortString());
             if (pos.equals(target)) representative = entry.getValue();
@@ -269,18 +270,18 @@ public final class Editor {
                 drawing.put(
                         pos,
                         BatchCut.choose(
-                                        Edits.current(mc.level, pos),
+                                        WorldQueries.current(mc.level, pos),
                                         entry.getValue(),
                                         add,
                                         selected == 1)
                                 .region());
-            versions.put(pos, pos.equals(target) ? original : Edits.target(mc.level, pos));
+            versions.put(pos, pos.equals(target) ? original : Wire.Target.at(mc.level, pos));
         }
         if (representative == null) throw new Problem("draft.anchor");
         old.keySet()
                 .forEach(
                         p -> {
-                            versions.putIfAbsent(p, Edits.target(mc.level, p));
+                            versions.putIfAbsent(p, Wire.Target.at(mc.level, p));
                             drawing.putIfAbsent(p, Mesh.CUBE);
                         });
         versions.remove(target);
@@ -289,8 +290,10 @@ public final class Editor {
         preview =
                 new Preview(
                         surface
-                                ? (old.isEmpty() ? "split" : "rebuild")
-                                : add ? "batchAdd" : selected == 1 ? "cutPositive" : "cutNegative",
+                                ? (old.isEmpty() ? Action.SPLIT : Action.REBUILD)
+                                : add
+                                        ? Action.BATCH_ADD
+                                        : selected == 1 ? Action.CUT_POSITIVE : Action.CUT_NEGATIVE,
                         Mpd.template(new Design(representative, List.of()), false),
                         ordered,
                         drawing,
@@ -311,8 +314,8 @@ public final class Editor {
         Wire.send(
                 new Wire.Request(
                         id,
-                        Edits.dim(mc.level),
-                        back ? "undo" : preview.action,
+                        WorldQueries.dim(mc.level),
+                        back ? Action.UNDO : preview.action,
                         back ? List.of() : preview.versions,
                         back ? "" : preview.payload));
         pending = id;
@@ -323,7 +326,7 @@ public final class Editor {
         pending = null;
         if (r.accepted()) reset();
         else if (target != null && r.status() == Wire.Status.CONFLICT) {
-            original = Edits.target(mc.level, target);
+            original = Wire.Target.at(mc.level, target);
             cancelPreview();
         }
     }

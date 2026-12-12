@@ -1,0 +1,29 @@
+package io.fin1k0.curvemeow.sync;
+
+/** Stable protocol identifiers, independent of UI labels and enum order. */
+public enum Action {
+    APPLY("apply"),
+    RESET("reset"),
+    CUT_POSITIVE("cutPositive"),
+    CUT_NEGATIVE("cutNegative"),
+    BATCH_ADD("batchAdd"),
+    SPLIT("split"),
+    REBUILD("rebuild"),
+    UNDO("undo"),
+    UNKNOWN("");
+
+    private final String id;
+
+    Action(String id) {
+        this.id = id;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    static Action decode(String name) {
+        for (Action action : values()) if (action.id.equals(name)) return action;
+        return UNKNOWN;
+    }
+}

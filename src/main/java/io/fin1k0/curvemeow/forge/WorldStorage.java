@@ -3,7 +3,6 @@ package io.fin1k0.curvemeow.forge;
 import com.mojang.logging.LogUtils;
 
 import io.fin1k0.curvemeow.storage.RegionStore;
-import io.fin1k0.curvemeow.sync.Edits;
 import io.fin1k0.curvemeow.templates.Mpd.*;
 
 import net.minecraft.core.BlockPos;
@@ -39,11 +38,11 @@ public final class WorldStorage {
     }
 
     public static Region region(ServerLevel l, BlockPos p) {
-        return Region.at(Edits.dim(l), p.getX(), p.getZ());
+        return Region.at(WorldQueries.dim(l), p.getX(), p.getZ());
     }
 
     private static void report(ServerLevel l, Exception e) {
-        LogUtils.getLogger().error("CurveMeow storage failure in {}", Edits.dim(l), e);
+        LogUtils.getLogger().error("CurveMeow storage failure in {}", WorldQueries.dim(l), e);
         for (var player : l.players())
             if (player.hasPermissions(2)) player.sendSystemMessage(Messages.text("error.storage"));
     }
@@ -62,9 +61,9 @@ public final class WorldStorage {
         if (cells.epoch(key) != 0) return;
         cells.epoch(key, UUID.randomUUID().getLeastSignificantBits());
         try {
-            var region = Region.at(Edits.dim(l), pos.getMinBlockX(), pos.getMinBlockZ());
+            var region = Region.at(WorldQueries.dim(l), pos.getMinBlockX(), pos.getMinBlockZ());
             for (var entry : store(l).chunk(region, pos.x, pos.z).entrySet()) {
-                BlockPos p = Edits.pos(entry.getKey());
+                BlockPos p = WorldQueries.pos(entry.getKey());
                 if (ChunkPos.asLong(p) != key) continue;
                 var b = chunk.getBlockState(p).getBlock();
                 var value = entry.getValue();
