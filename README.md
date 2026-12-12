@@ -4,9 +4,15 @@ Minecraft Java 1.20.1 · Forge 47.4.0 · Java 17 · `io.fin1k0.curvemeow`
 
 在创造模式下，给普通石头或橡木木板画面、切削、补料和复制形状。雕刻信息按坐标保存，同一方块 ID 可以有不同外形。
 
+## 0.2.0 升级与语言
+
+联机请同时更新客户端和服务端。本版网络协议为 2，与 0.1.0 的回执格式不兼容。存档和模板继续使用 MPD v3。
+
+界面跟随 Minecraft 的语言设置。英文 [en_us.json](src/main/resources/assets/curvemeow/lang/en_us.json) 是默认回退，简体中文见 [zh_cn.json](src/main/resources/assets/curvemeow/lang/zh_cn.json)。可在资源包的 `assets/curvemeow/lang/<语言代码>.json` 中添加翻译，保留键名和 `%s` 参数。调整参数顺序可使用 `%2$s`、`%1$s`。日志、文件格式标识和自定义模板名不翻译。
+
 ## 先试一块斜坡
 
-1. 将 `build/libs/curvemeow-0.1.0.jar` 放进客户端和服务端的 `mods` 目录。请先用测试世界或备份。存档需同时保留原版世界和世界下的 `meshtiles` 目录。
+1. 将 `build/libs/curvemeow-0.2.0.jar` 放进客户端和服务端的 `mods` 目录。请先用测试世界或备份。存档需同时保留原版世界和世界下的 `meshtiles` 目录。
 2. 在创造模式并排放两块石头和一块橡木木板，站在旁边。瞄准一块石头按 **K**，选「预置斜坡」，按 **Enter** 提交。坡面向东升高。可以从西侧走上去，或从削空处选中后方方块。
 3. 瞄准这块斜坡，按 **K**，在模板名框中输入名称，点「保存切法」。再换一个名称点「保存形状」。重名需再次点击确认覆盖。
 4. 关闭面板，必要时按 **Esc** 取消旧的目标锁定。瞄准木板按 **K**，用「下一模板」选择文件，选「应用模板」，预览后按 **Enter**。木板保留自己的纹理。按 **Ctrl+Z** 撤销本人本次会话的最近一次有效提交。
@@ -29,7 +35,16 @@ Minecraft Java 1.20.1 · Forge 47.4.0 · Java 17 · `io.fin1k0.curvemeow`
 
 - 保留原规格的 `!MESHTILES` v3 标识和目录。按维度存入 `<世界>/meshtiles/<命名空间>/<维度路径>/r.<rx>.<rz>.mpd.zst`。区域 512×512 格，使用 Zstd 校验帧。提交回执代表逻辑服务端已接受，文件在空闲 2 秒或累计约 10 秒后排队写入，保存和正常关服会刷新。不要在游戏运行时手改文件。
 - 服务器数据包在 `data/curvemeow/tags/blocks/extra_materials.json` 中添加额外材质，例如 `{"replace":false,"values":["minecraft:andesite"]}`。只考虑无方块实体、无流体、非重力、单状态、不透明、完整碰撞的普通模型。使用目标的粒子纹理作单材质，复杂模型不适用。
-- `geometry` 管定点、插值、裁剪、拓扑与切补，`collision` 管扫掠和运动，`templates` 管历史、变换和 MPD，`storage` 管压缩与事务，`sync` 管服务端提交及分包，`forge` 和 `mixin` 对接游戏，`editor` 与 `client` 管草稿、交互和显示。
+- `geometry` 管定点、插值、裁剪、拓扑与切补，`collision` 管扫掠和运动，`templates` 管历史、变换和 MPD，`storage` 管压缩与事务，`sync` 管协议及分包，`server` 管服务端事务、历史和同步发布，`forge` 和 `mixin` 对接游戏，`editor` 与 `client` 管草稿、交互和显示。
+
+### 从哪里接入新功能
+
+| 改动 | 入口 |
+|---|---|
+| 新操作 | 在 `sync/Action` 定义稳定标识，`client/PreviewBuilder` 生成预览，`server/EditOperations` 计算服务端结果。沿用原有请求结构时无需改编解码 |
+| 工具交互 | `EditorInput` 接键盘，`Tool` 接鼠标与 Forge 事件，`EditSession` 管状态和冲突失效，`EditorOverlay` 绘制 HUD 和几何 |
+| 服务端事务 | `Edits` 负责校验与提交，`UndoHistory` 处理撤销，`WorldSync` 负责区块快照和变更发布，双端读取世界状态用 `forge/WorldQueries` |
+| 新提示或校验错误 | 核心抛出 `diagnostic/Problem`，携带键和参数。游戏边界用 `forge/Messages` 转换为可翻译组件。编辑结果由 `Wire.Status` 判断 |
 
 在工程根目录使用 JDK 17。此机 PowerShell 可运行以下命令。
 
