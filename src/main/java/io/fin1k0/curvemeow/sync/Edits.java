@@ -3,6 +3,7 @@ package io.fin1k0.curvemeow.sync;
 import static io.fin1k0.curvemeow.sync.Wire.*;
 
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.WorldStorage;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.templates.*;
 
@@ -49,7 +50,7 @@ public final class Edits {
         var l = event.getLevel();
         var cells = Cells.of(l);
         long key = event.getPos().toLong();
-        if (cells.epoch(key) == 0) cells.epoch(key, UUID.randomUUID().getLeastSignificantBits());
+        if (cells.epoch(key) == 0) WorldStorage.loadChunk(l,event.getChunk());
         List<Update> updates = cells.positions(key).stream().map(p -> update(l, p)).toList();
         Wire.send(
                 event.getPlayer(),
@@ -204,6 +205,7 @@ public final class Edits {
 
     public static void publish(ServerLevel l, Map<BlockPos, Cells.Cell> changes) {
         var cells = Cells.of(l);
+        WorldStorage.changed(l,changes);
         changes.forEach((p, c) -> cells.update(p, c, cells.revision(p) + 1));
         Map<ServerPlayer, List<Update>> batches = new HashMap<>();
         for (var p : changes.keySet()) {

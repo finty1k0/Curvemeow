@@ -9,7 +9,7 @@
     "BlockMixin",
     "PistonMixin",
     "LevelMixin",
-    "EntityMixin"
+    "EntityMixin", "ChunkMixin"
   ],
   "client": [
     "RenderRegionMixin", "KeyboardMixin"

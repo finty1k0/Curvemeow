@@ -118,7 +118,7 @@ dependencies {
     jarJar('com.github.luben:zstd-jni:[1.5.6-9,1.5.7)') {
         jarJar.pin(it, '1.5.6-9')
     }
-    implementation 'com.github.luben:zstd-jni:1.5.6-9'
+    minecraftLibrary 'com.github.luben:zstd-jni:1.5.6-9'
     // Specify the version of Minecraft to use.
     // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.
     // The "userdev" classifier will be requested and setup by ForgeGradle.
