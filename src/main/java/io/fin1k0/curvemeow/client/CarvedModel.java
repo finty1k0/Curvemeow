@@ -87,7 +87,9 @@ public final class CarvedModel extends BakedModelWrapper<BakedModel> {
         builder.setHasAmbientOcclusion(true);
         builder.setTintIndex(-1);
         builder.setSprite(sprite);
-        for (V p : List.of(t.a(), t.b(), t.c(), t.c())) {
+        // Embeddium may rotate a quad by one vertex for AO. Oculus derives tangents from
+        // the first three vertices, so both ABC and BCA must remain non-degenerate.
+        for (V p : List.of(t.a(), t.b(), t.c(), t.a())) {
             double u =
                     switch (side) {
                         case NORTH -> 1 - p.x();

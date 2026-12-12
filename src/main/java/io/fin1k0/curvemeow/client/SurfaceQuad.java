@@ -11,7 +11,7 @@ import net.minecraftforge.client.model.lighting.*;
 
 /**
  * Only our triangles need the position/normal based lighter. Vanilla's AO remap assumes four
- * distinct axis-aligned corners and cannot map a triangle's repeated last vertex correctly.
+ * distinct axis-aligned corners and cannot map a triangle's repeated vertex correctly.
  */
 public final class SurfaceQuad extends BakedQuad {
     private static final ThreadLocal<QuadLighter> SMOOTH =
