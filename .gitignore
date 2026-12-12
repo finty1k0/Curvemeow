@@ -1,0 +1,39 @@
+# eclipse
+bin
+*.launch
+.settings
+.metadata
+.classpath
+.project
+
+# idea
+out
+*.ipr
+*.iws
+*.iml
+.idea
+
+# gradle
+build
+.gradle
+
+# other
+eclipse
+run
+
+# Files from Forge MDK
+forge*changelog.txt
+
+# Local Forge runs, generated assets and IDE state
+/run-*/
+/runs/
+/mcmodsrepo/
+.vscode/
+*.log
+*.tmp
+*.hprof
+hs_err_pid*
+/local.properties
+/src/generated/resources/.cache/
+.DS_Store
+Thumbs.db
