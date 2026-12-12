@@ -43,7 +43,9 @@ final class Panel extends Screen {
                                         lastName = name.getValue().strip();
                                         fn.run();
                                     } catch (Exception e) {
-                                        message = Objects.toString(e.getMessage(), "操作失败");
+                                        message =
+                                                io.fin1k0.curvemeow.forge.Messages.failure(e)
+                                                        .getString();
                                     }
                                 })
                         .bounds(left + col * 100, top + row * 22, 98, 20)

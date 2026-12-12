@@ -28,7 +28,9 @@ final class TextPanel extends Screen {
                                     try {
                                         fn.run();
                                     } catch (RuntimeException e) {
-                                        status = e.getMessage();
+                                        status =
+                                                io.fin1k0.curvemeow.forge.Messages.failure(e)
+                                                        .getString();
                                     }
                                 })
                         .bounds(10 + i * (width - 18) / 5, height - 26, (width - 18) / 5 - 2, 20)

@@ -68,7 +68,8 @@ public final class ClientSync {
         }
         if (!r.id().equals(Wire.PUSH) && mc.player != null) {
             Editor.reply(r);
-            mc.player.displayClientMessage(Component.literal("CurveMeow · " + r.message()), true);
+            mc.player.displayClientMessage(
+                    Component.literal("CurveMeow · ").append(r.message()), true);
         }
     }
 }

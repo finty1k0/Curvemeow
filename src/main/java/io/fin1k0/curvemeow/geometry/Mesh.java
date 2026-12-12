@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.*;
 
 public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
@@ -8,13 +10,13 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
     public Mesh {
         triangles = List.copyOf(triangles);
         if (triangles.isEmpty() || triangles.size() > (solid ? 2048 : 8192))
-            throw new IllegalArgumentException("Triangle count " + triangles.size());
+            throw new Problem("geometry.triangles", triangles.size());
         if (thickness < 0 || thickness > V.S || solid && thickness != 0)
-            throw new IllegalArgumentException("Sheet thickness");
+            throw new Problem("geometry.thickness");
         for (Tri t : triangles)
             for (V p : t.points()) {
                 p.local();
-                if (!p.snap().equals(p)) throw new IllegalArgumentException("Off grid");
+                if (!p.snap().equals(p)) throw new Problem("geometry.grid");
                 if (thickness > 0) {
                     V h = t.normal().mul(0.5 * thickness / V.S);
                     p.plus(h).local();
@@ -59,13 +61,11 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
     private static void validate(List<Tri> ts) {
         Set<Edge> edges = new HashSet<>();
         for (Tri t : ts)
-            for (Edge e : edges(t))
-                if (!edges.add(e))
-                    throw new IllegalArgumentException("Duplicate directed edge " + e);
+            for (Edge e : edges(t)) if (!edges.add(e)) throw new Problem("geometry.duplicate", e);
         for (Edge e : edges)
-            if (!edges.contains(e.reverse())) throw new IllegalArgumentException("Open edge " + e);
+            if (!edges.contains(e.reverse())) throw new Problem("geometry.open", e);
         if (ts.stream().mapToDouble(Tri::signedVolume).sum() <= 0)
-            throw new IllegalArgumentException("Invalid volume or winding");
+            throw new Problem("geometry.volume");
         Topology.validate(ts);
     }
 

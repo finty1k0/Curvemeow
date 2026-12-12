@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.*;
 
 /** Parts retain editable source data. Unbound triangles are already baked. */
@@ -19,7 +21,7 @@ public record Form(Mesh mesh, List<Part> parts) {
     }
 
     public static Form patch(List<Face> faces) {
-        if (faces.isEmpty() || faces.size() > 64) throw new IllegalArgumentException("面数应为 1–64");
+        if (faces.isEmpty() || faces.size() > 64) throw new Problem("geometry.count");
         int n = faces.stream().mapToInt(Face::divisions).max().orElseThrow();
         List<Tri> all = new ArrayList<>();
         List<Part> parts = new ArrayList<>();
@@ -29,11 +31,11 @@ public record Form(Mesh mesh, List<Part> parts) {
             for (int i = 0; i < k; i++) {
                 var edge = new Mesh.Edge(f.point(i), f.point((i + 1) % k)).key();
                 V mid = f.point(k + i), old = shared.put(edge, mid);
-                if (old != null && !old.equals(mid)) throw new IllegalArgumentException("共享边中点冲突");
+                if (old != null && !old.equals(mid)) throw new Problem("geometry.midpoint");
             }
             var tris = f.tessellate(n);
             all.addAll(tris);
-            if (all.size() > 8192) throw new IllegalArgumentException("面片过多");
+            if (all.size() > 8192) throw new Problem("geometry.faces");
             if (f.minDiv() > 1) parts.add(new Part(f, null, tris));
         }
         return new Form(new Mesh(all, false, 0), parts);

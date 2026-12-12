@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.List;
 
 /** Block units. Local samples use an inclusive binary lattice. */
@@ -10,7 +12,7 @@ public record V(double x, double y, double z) implements Comparable<V> {
     public static final List<V> AXES = List.of(X, Y, Z);
 
     public V {
-        if (!Double.isFinite(x + y + z)) throw new IllegalArgumentException("Non-finite point");
+        if (!Double.isFinite(x + y + z)) throw new Problem("geometry.finite");
         x += 0;
         y += 0;
         z += 0; // canonicalize negative zero
@@ -22,7 +24,7 @@ public record V(double x, double y, double z) implements Comparable<V> {
 
     public V local() {
         if (x < 0 || y < 0 || z < 0 || x > 1 || y > 1 || z > 1)
-            throw new IllegalArgumentException("Outside cell " + this);
+            throw new Problem("geometry.outside_cell", this);
         return this;
     }
 
@@ -32,7 +34,7 @@ public record V(double x, double y, double z) implements Comparable<V> {
     }
 
     public static V unpack(long n) {
-        if (n < 0) throw new IllegalArgumentException("Reserved bit");
+        if (n < 0) throw new Problem("geometry.bit");
         return q(n & 2097151, (n >>> 21) & 2097151, n >>> 42);
     }
 

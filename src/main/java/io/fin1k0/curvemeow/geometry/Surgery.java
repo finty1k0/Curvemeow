@@ -2,6 +2,8 @@ package io.fin1k0.curvemeow.geometry;
 
 import static io.fin1k0.curvemeow.geometry.Mesh.*;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.*;
 
 /** Constrain the old boundary to the rim of a finite patch, then flood each side. */
@@ -10,19 +12,17 @@ public final class Surgery {
 
     public record Choice(Form result, Mesh region, V seed, boolean positive) {}
 
-    private static IllegalArgumentException invalid(String why) {
-        return new IllegalArgumentException(why);
-    }
-
     public static List<Choice> choices(Form base, Form patch, boolean add) {
-        if (!base.mesh().solid()) throw invalid("需要封闭实体 SOLID");
+        if (!base.mesh().solid()) throw new Problem("geometry.solid");
         List<Tri> skin = new ArrayList<>(base.mesh().triangles()),
                 cap = new ArrayList<>(patch.mesh().triangles());
         Map<Edge, Integer> counts = new LinkedHashMap<>();
         for (Tri t : cap) {
-            if (base.mesh().contains(t.center()) == add) throw invalid(add ? "新面穿入旧实体" : "切面在实体外");
+            if (base.mesh().contains(t.center()) == add)
+                throw new Problem(add ? "geometry.inside" : "geometry.outside");
             for (Edge e : edges(t))
-                if (counts.merge(e.key(), 1, Integer::sum) > 2) throw invalid("非流形面片");
+                if (counts.merge(e.key(), 1, Integer::sum) > 2)
+                    throw new Problem("geometry.manifold");
         }
         List<Edge> rim =
                 counts.entrySet().stream()
@@ -53,7 +53,7 @@ public final class Surgery {
                     }
                     sides.add(side);
                 }
-        if (sides.size() != 2) throw invalid("面片未恰好分为两区，检查开边");
+        if (sides.size() != 2) throw new Problem("geometry.regions");
         List<Choice> result = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
             var selected = sides.get(i);
@@ -89,12 +89,12 @@ public final class Surgery {
                             seed,
                             cover.contains(cap.get(0).flip())));
         }
-        if (result.isEmpty() || !add && result.size() != 2) throw invalid("无有效体积或参考点");
+        if (result.isEmpty() || !add && result.size() != 2) throw new Problem("geometry.seed");
         return result;
     }
 
     private static List<Choice> cavity(Form base, List<Tri> cap, boolean add) {
-        if (add) throw invalid("补料需要接合面");
+        if (add) throw new Problem("geometry.join");
         if (cap.stream().mapToDouble(Tri::signedVolume).sum() < 0) cap = flip(cap);
         Mesh removed = new Mesh(cap, true, 0);
         var ts = new ArrayList<>(base.mesh().triangles());
@@ -118,7 +118,7 @@ public final class Surgery {
                         && region.contains(p)
                         && region.triangles().stream().noneMatch(t -> on(t, p))) return p;
             }
-        throw invalid("区域过薄，无法选取内部点");
+        throw new Problem("geometry.thin");
     }
 
     public static boolean inside(Mesh m, V p) {
@@ -154,7 +154,7 @@ public final class Surgery {
                     out.add(next);
                 }
         }
-        if (!rest.isEmpty()) throw invalid("未接合的面片");
+        if (!rest.isEmpty()) throw new Problem("geometry.detached");
         return out;
     }
 
@@ -181,12 +181,12 @@ public final class Surgery {
             for (Edge e : edges(t)) skin.add(new Tri(e.a(), e.b(), p));
             return;
         }
-        throw invalid("悬空边界 " + p);
+        throw new Problem("geometry.boundary", p);
     }
 
     private static void split(List<Tri> ts, Edge edge, V p) {
         int before = ts.size();
-        if (before >= 8192) throw invalid("切分超限");
+        if (before >= 8192) throw new Problem("geometry.limit");
         for (int i = before - 1; i >= 0; i--) {
             Tri t = ts.get(i);
             for (Edge e : edges(t))
@@ -197,7 +197,7 @@ public final class Surgery {
                     break;
                 }
         }
-        if (before == ts.size()) throw invalid("找不到公共边");
+        if (before == ts.size()) throw new Problem("geometry.shared");
     }
 
     // Follow a rim segment through the old triangulation. Both sides receive the same snapped
@@ -237,7 +237,7 @@ public final class Surgery {
                     }
                 }
             }
-            if (next == null || next.equals(start)) throw invalid("面片未与旧表面接合 " + start);
+            if (next == null || next.equals(start)) throw new Problem("geometry.unjoined", start);
             if (crossed != null && !next.equals(crossed.a()) && !next.equals(crossed.b()))
                 split(skin, crossed, next);
             seam.add(new Edge(start, next).key());
@@ -245,6 +245,6 @@ public final class Surgery {
             split(cap, remaining, next);
             start = next;
         }
-        throw invalid("切分次数超限");
+        throw new Problem("geometry.iterations");
     }
 }

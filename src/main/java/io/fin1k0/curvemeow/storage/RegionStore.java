@@ -39,7 +39,7 @@ public final class RegionStore implements AutoCloseable {
 
     public Map<V, Entry> region(Region r) {
         if (errors.containsKey(r))
-            throw new IllegalStateException("区域只读 " + r.name(), errors.get(r));
+            throw new IllegalStateException("Read-only region " + r.name(), errors.get(r));
         return regions.computeIfAbsent(
                 r,
                 key -> {
@@ -52,7 +52,7 @@ public final class RegionStore implements AutoCloseable {
                         return loaded;
                     } catch (Exception e) {
                         errors.put(key, e);
-                        throw new IllegalStateException("无法读取 " + key.name(), e);
+                        throw new IllegalStateException("Cannot read region " + key.name(), e);
                     }
                 });
     }

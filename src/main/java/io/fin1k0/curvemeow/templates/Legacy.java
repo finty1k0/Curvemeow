@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.templates;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.*;
 
 /** Explicit import only. Preserve baked geometry and never modify the input file. */
@@ -19,12 +21,12 @@ public final class Legacy {
                 switch (t[2]) {
                     case "VERSION" -> {
                         if (!t[3].equals("1") && !t[3].equals("2"))
-                            throw new IllegalArgumentException("仅迁移 v1/v2");
+                            throw new Problem("template.version");
                         legacy = true;
                         t[3] = "3";
                     }
                     case "SCALE" -> {
-                        if (!t[3].equals("4096")) throw new IllegalArgumentException("旧版比例应为 4096");
+                        if (!t[3].equals("4096")) throw new Problem("template.scale");
                         scale = true;
                         t[3] = "1048576";
                     }
@@ -41,7 +43,7 @@ public final class Legacy {
                         continue;
                     }
                     case "BLOCK", "REGION", "TEMPLATE", "PATCH" -> {}
-                    default -> throw new IllegalArgumentException("无法迁移记录 " + t[2]);
+                    default -> throw new Problem("template.record", t[2]);
                 }
             } else if (t[0].equals("1") || t[0].equals("3") || t[0].equals("4")) {
                 int end = t[0].equals("1") ? 5 : t.length;
@@ -49,7 +51,7 @@ public final class Legacy {
             }
             result.append(String.join(" ", t)).append("\r\n");
         }
-        if (!legacy || !scale) throw new IllegalArgumentException("缺少旧版文件头");
+        if (!legacy || !scale) throw new Problem("template.header");
         return result.toString();
     }
 }

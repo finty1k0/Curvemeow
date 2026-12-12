@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.*;
 
 /**
@@ -13,7 +15,7 @@ public final class Fragments {
             V lo = t.a().min(t.b()).min(t.c()).floor();
             V hi = t.a().max(t.b()).max(t.c()).floor();
             if (hi.minus(lo).len() > 16 || lo.len() > 32 || hi.len() > 32)
-                throw new IllegalArgumentException("曲面跨度过大");
+                throw new Problem("geometry.span");
             for (double x = lo.x(); x <= hi.x(); x++)
                 for (double y = lo.y(); y <= hi.y(); y++)
                     for (double z = lo.z(); z <= hi.z(); z++) {
@@ -24,7 +26,7 @@ public final class Fragments {
                                     == 0) continue;
                             cells.computeIfAbsent(d, k -> new ArrayList<>())
                                     .add(new Tri(p.get(0), p.get(i - 1), p.get(i)));
-                            if (cells.size() > 64) throw new IllegalArgumentException("跨格超过 64 格");
+                            if (cells.size() > 64) throw new Problem("geometry.blocks");
                         }
                     }
         }
@@ -49,14 +51,14 @@ public final class Fragments {
         Form.Part first = pieces.values().iterator().next().parts().get(0);
         Map<V, Form> expected = split(first.face());
         if (!pieces.keySet().equals(expected.keySet()))
-            throw new IllegalArgumentException("缺片或重复格 " + expected.keySet());
+            throw new Problem("geometry.fragments", expected.keySet());
         expected.forEach(
                 (d, f) -> {
                     Form actual = pieces.get(d);
                     if (!f.parts().get(0).face().equals(actual.parts().get(0).face())
                             || !d.equals(actual.parts().get(0).delta())
                             || !topology(f.mesh()).equals(topology(actual.mesh())))
-                        throw new IllegalArgumentException("分片冲突 " + d);
+                        throw new Problem("geometry.conflict", d);
                 });
         return first.face();
     }

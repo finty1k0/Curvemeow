@@ -1,8 +1,10 @@
 package io.fin1k0.curvemeow.sync;
 
 import io.fin1k0.curvemeow.client.ClientSync;
+import io.fin1k0.curvemeow.diagnostic.Problem;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.*;
@@ -22,23 +24,33 @@ public final class Wire {
 
     public record Update(Target target, String text) {}
 
+    public enum Status {
+        OK,
+        REJECTED,
+        CONFLICT
+    }
+
     public record Reply(
             UUID id,
             String dimension,
-            String message,
-            boolean accepted,
+            Component message,
+            Status status,
             Long snapshot,
             long epoch,
-            List<Update> updates) {}
+            List<Update> updates) {
+        public boolean accepted() {
+            return status == Status.OK;
+        }
+    }
 
     public static final UUID PUSH = new UUID(0, 0);
     private static final int PART = 24000, LIMIT = 16 << 20;
     private static final SimpleChannel BUS =
             NetworkRegistry.newSimpleChannel(
                     ResourceLocation.fromNamespaceAndPath("curvemeow", "edit"),
-                    () -> "1",
-                    "1"::equals,
-                    "1"::equals);
+                    () -> "2",
+                    "2"::equals,
+                    "2"::equals);
     private static final Map<Object, Assembly> transfers = new WeakHashMap<>();
 
     private record Up(byte[] data) {}
@@ -120,8 +132,8 @@ public final class Wire {
                     for (var t : r.targets) target(out, t);
                     string(out, r.text);
                 } else {
-                    string(out, reply.message);
-                    out.writeBoolean(reply.accepted);
+                    string(out, Component.Serializer.toJson(reply.message));
+                    string(out, reply.status.name());
                     out.writeBoolean(reply.snapshot != null);
                     if (reply.snapshot != null) out.writeLong(reply.snapshot);
                     out.writeLong(reply.epoch);
@@ -133,7 +145,7 @@ public final class Wire {
                 }
             }
             byte[] data = bytes.toByteArray();
-            if (data.length > LIMIT) throw new IllegalArgumentException("消息过大");
+            if (data.length > LIMIT) throw new Problem("edit.message");
             int token = UUID.randomUUID().hashCode();
             for (int i = 0; i < data.length; i += PART) {
                 var packet = new ByteArrayOutputStream();
@@ -194,8 +206,9 @@ public final class Wire {
                 for (int i = 0; i < count; i++) targets.add(target(in));
                 Edits.handle(p, new Request(id, dimension, action, targets, string(in, 2 << 20)));
             } else {
-                String message = string(in, 8192);
-                boolean ok = in.readBoolean();
+                Component message =
+                        Objects.requireNonNull(Component.Serializer.fromJson(string(in, 8192)));
+                Status status = Status.valueOf(string(in, 32));
                 Long snapshot = in.readBoolean() ? in.readLong() : null;
                 long epoch = in.readLong();
                 int count = in.readInt();
@@ -203,7 +216,8 @@ public final class Wire {
                 List<Update> updates = new ArrayList<>();
                 for (int i = 0; i < count; i++)
                     updates.add(new Update(target(in), string(in, 2 << 20)));
-                ClientSync.receive(new Reply(id, dimension, message, ok, snapshot, epoch, updates));
+                ClientSync.receive(
+                        new Reply(id, dimension, message, status, snapshot, epoch, updates));
             }
         } catch (Exception ex) {
             com.mojang.logging.LogUtils.getLogger().warn("CurveMeow message rejected", ex);

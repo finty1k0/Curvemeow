@@ -3,6 +3,7 @@ package io.fin1k0.curvemeow.templates;
 import static io.fin1k0.curvemeow.geometry.V.S;
 import static io.fin1k0.curvemeow.templates.Mpd.*;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.geometry.*;
 
 import java.nio.charset.StandardCharsets;
@@ -27,11 +28,15 @@ final class MpdReader {
     private int line;
 
     MpdReader(String input, Region expected) {
+        this(input, expected, 0);
+    }
+
+    MpdReader(String input, Region expected, int headerLines) {
         try {
             check(
                     input.getBytes(StandardCharsets.UTF_8).length
                             <= (expected == null ? TEMPLATE_LIMIT : REGION_LIMIT),
-                    "文件过大");
+                    "mpd.size");
             List<Row> rows = null;
             for (String raw : input.lines().toList()) {
                 line++;
@@ -40,32 +45,32 @@ final class MpdReader {
                 if (s.startsWith("0 FILE ")) {
                     String name = name(s.substring(7));
                     rows = new ArrayList<>();
-                    check(files.put(name, rows) == null, "重复子文件");
+                    check(files.put(name, rows) == null, "mpd.duplicate_file");
                     continue;
                 }
                 if (s.startsWith(META)) s = s.substring(META.length());
-                else if (s.startsWith("0 !")) throw fail("未知 META");
+                else if (s.startsWith("0 !")) throw fail("mpd.meta");
                 else if (s.startsWith("0 ")) continue;
-                if (rows == null) throw fail("缺少 FILE");
+                if (rows == null) throw fail("mpd.file");
                 rows.add(new Row(line, s.split("\\s+")));
             }
-            check(!files.isEmpty(), "缺少主文件");
+            check(!files.isEmpty(), "mpd.main");
             parse(files.values().iterator().next(), expected);
         } catch (RuntimeException e) {
-            throw new IllegalArgumentException("MPD 第 " + line + " 行 · " + e.getMessage(), e);
+            throw new Problem("error.line", Math.max(1, line - headerLines), e);
         }
     }
 
-    private static IllegalArgumentException fail(String msg) {
-        return new IllegalArgumentException(msg);
+    private static IllegalArgumentException fail(String msg, Object... args) {
+        return new Problem(msg, args);
     }
 
-    private static void check(boolean ok, String msg) {
-        if (!ok) throw fail(msg);
+    private static void check(boolean ok, String msg, Object... args) {
+        if (!ok) throw fail(msg, args);
     }
 
     private static String name(String s) {
-        check(s.matches("[a-zA-Z0-9_-]+[.](ldr|dat|mpd)"), "无效子文件 " + s);
+        check(s.matches("[a-zA-Z0-9_-]+[.](ldr|dat|mpd)"), "mpd.name", s);
         return s.toLowerCase(Locale.ROOT);
     }
 
@@ -84,13 +89,13 @@ final class MpdReader {
 
     private static V offset(String[] t, int i) {
         V p = new V(n(t[i]), n(t[i + 1]), n(t[i + 2]));
-        check(p.len() <= 32, "格偏移越界");
+        check(p.len() <= 32, "mpd.offset");
         return p;
     }
 
     private static long translation(String value) {
         long v = Long.parseLong(value);
-        check(v % S == 0 && Math.abs(v / S) < Integer.MAX_VALUE, "放置位置错误");
+        check(v % S == 0 && Math.abs(v / S) < Integer.MAX_VALUE, "mpd.placement");
         return v / S;
     }
 
@@ -102,25 +107,25 @@ final class MpdReader {
         List<Row> steps = new ArrayList<>();
         for (Row r : main) {
             String[] t = row(r);
-            if (block != null) check(t[0].equals("1"), "BLOCK 后必须是 Type 1");
+            if (block != null) check(t[0].equals("1"), "mpd.block");
             switch (t[0]) {
                 case "VERSION" -> {
-                    check(!version && t[1].equals("3"), "只接受 v3，请先迁移旧版");
+                    check(!version && t[1].equals("3"), "mpd.version");
                     version = true;
                 }
                 case "SCALE" -> {
-                    check(!scale && n(t[1]) == S, "比例错误");
+                    check(!scale && n(t[1]) == S, "mpd.scale");
                     scale = true;
                 }
                 case "REGION" -> {
-                    check(!kind && new Region(t[1], n(t[2]), n(t[3])).equals(region), "区域不匹配");
+                    check(!kind && new Region(t[1], n(t[2]), n(t[3])).equals(region), "mpd.region");
                     kind = true;
                 }
                 case "TEMPLATE" -> {
-                    check(!kind && region == null, "模板类型错误");
+                    check(!kind && region == null, "mpd.kind");
                     kind = true;
                     if (t[1].equals("RECIPE")) recipe = t[2];
-                    else check(t[1].equals("SHAPE"), "模板类型错误");
+                    else check(t[1].equals("SHAPE"), "mpd.kind");
                 }
                 case "BLOCK" -> {
                     check(region != null && t.length == 4, "BLOCK");
@@ -131,10 +136,10 @@ final class MpdReader {
                             t.length == 15
                                     && String.join(" ", Arrays.copyOfRange(t, 5, 14))
                                             .equals("1 0 0 0 1 0 0 0 1"),
-                            "矩阵错误");
+                            "mpd.matrix");
                     V p = new V(translation(t[2]), -translation(t[3]), -translation(t[4]));
                     if (region == null) {
-                        check(p.equals(V.ZERO), "模板非原点");
+                        check(p.equals(V.ZERO), "mpd.origin");
                         places.add(
                                 new Placement(
                                         p, "", recipe == null ? "-" : recipe, 0, name(t[14])));
@@ -145,9 +150,9 @@ final class MpdReader {
                                         && p.x() < 512
                                         && p.z() >= 0
                                         && p.z() < 512,
-                                "区域内坐标错误");
+                                "mpd.position");
                         long rev = Long.parseLong(block[3]);
-                        check(rev >= 0, "负版本");
+                        check(rev >= 0, "mpd.revision");
                         places.add(
                                 new Placement(
                                         p.plus(region.origin()),
@@ -164,66 +169,68 @@ final class MpdReader {
                                 cells.computeIfAbsent(name(t[1]), k -> new HashMap<>())
                                                 .put(n(t[2]), offset(t, 3))
                                         == null,
-                                "重复 CELL");
+                                "mpd.cell");
                 case "BIND" ->
                         check(
                                 links.put(
                                                 name(t[1]) + "/" + t[2],
                                                 new Link(name(t[3]), offset(t, 4)))
                                         == null,
-                                "重复 BIND");
-                default -> throw fail("未知指令 " + t[0]);
+                                "mpd.bind");
+                default -> throw fail("mpd.command", t[0]);
             }
         }
-        check(version && scale && kind && block == null, "文件头不完整");
+        check(version && scale && kind && block == null, "mpd.header");
         Map<String, List<Design.Step>> histories = new HashMap<>();
         histories.put("-", List.of());
         for (Row r : steps) {
             String[] t = row(r);
             var history = histories.computeIfAbsent(t[1], k -> new ArrayList<>());
-            check(n(t[2]) == history.size() + 1 && history.size() < 128, "步骤编号错误");
-            check(t[3].equals("ADD") || t[3].equals("CUT"), "步骤类型错误");
+            check(n(t[2]) == history.size() + 1 && history.size() < 128, "mpd.step");
+            check(t[3].equals("ADD") || t[3].equals("CUT"), "mpd.operation");
             V seed = point(t, 5);
             history.add(new Design.Step(t[3].equals("ADD"), model(name(t[4]), true), seed));
         }
         for (var p : places) {
             var history = histories.get(p.history);
-            check(history != null, "找不到历史");
+            check(history != null, "mpd.history");
             Design d = new Design(model(p.name, false), history);
-            check(entries.put(p.p, new Entry(p.block, p.rev, d)) == null, "重复位置");
+            check(entries.put(p.p, new Entry(p.block, p.rev, d)) == null, "mpd.duplicate_pos");
             if (region == null) template = new Template(d, recipe != null);
         }
         if (region == null)
             check(
                     entries.size() == 1
                             && (recipe == null || !template.design().history().isEmpty()),
-                    "模板引用错误");
-        check(links.isEmpty() && models.size() + sources.size() + 1 == files.size(), "存在未解析引用");
+                    "mpd.reference");
+        check(
+                links.isEmpty() && models.size() + sources.size() + 1 == files.size(),
+                "mpd.unresolved");
     }
 
     private Face source(String name) {
         if (sources.containsKey(name)) return sources.get(name);
         var data = files.get(name);
         String[] h = row(data.get(0));
-        check(h[0].equals("SOURCE"), "缺少 SOURCE");
+        check(h[0].equals("SOURCE"), "mpd.source");
         int count =
                 switch (h[1]) {
                     case "QUAD9" -> 9;
                     case "TRI6" -> 6;
-                    default -> throw fail("曲面类型错误");
+                    default -> throw fail("mpd.surface");
                 };
         V[] points = new V[count];
         Set<Integer> seen = new HashSet<>();
         for (int j = 1; j < data.size(); j++) {
             String[] s = row(data.get(j));
             int i = n(s[1]);
-            check(s[0].equals("SAMPLE") && seen.add(i) && i >= 0 && i < count, "节点编号错误");
+            check(s[0].equals("SAMPLE") && seen.add(i) && i >= 0 && i < count, "mpd.node");
             if (!s[2].equals("AUTO"))
                 points[i] =
                         point(s, 2)
                                 .plus(cells.getOrDefault(name, Map.of()).getOrDefault(i, V.ZERO));
         }
-        check(seen.size() == count, "节点不足");
+        check(seen.size() == count, "mpd.nodes");
         Face f = new Face(Arrays.asList(points), n(h[2]));
         sources.put(name, f);
         return f;
@@ -231,7 +238,7 @@ final class MpdReader {
 
     private static List<Tri> polygons(String[] t) {
         int k = n(t[0]);
-        check((k == 3 || k == 4) && t.length == 2 + k * 3, "Type 3/4 格式错误");
+        check((k == 3 || k == 4) && t.length == 2 + k * 3, "mpd.format");
         List<V> pts = new ArrayList<>();
         for (int i = 2; i < t.length; i += 3)
             pts.add(V.q(n(t[i]), -(long) n(t[i + 1]), -(long) n(t[i + 2])));
@@ -240,15 +247,15 @@ final class MpdReader {
 
     private Form model(String name, boolean patch) {
         List<Row> data = files.get(name);
-        check(data != null && !data.isEmpty(), "缺少子文件 " + name);
+        check(data != null && !data.isEmpty(), "mpd.missing", name);
         String[] h = row(data.get(0));
-        check(h[0].equals(patch ? "PATCH" : "SHAPE"), "引用类型错误 " + name);
+        check(h[0].equals(patch ? "PATCH" : "SHAPE"), "mpd.type", name);
         if (models.containsKey(name)) return models.get(name);
         boolean solid = !patch && h[1].equals("SOLID");
         if (!patch)
             check(
                     solid ? h[2].equals("AUTO") : h[1].equals("SURFACE") && h[2].equals("SHEET"),
-                    "碰撞类型错误");
+                    "mpd.collision");
         int thickness = patch || solid ? 0 : n(h[3]);
         Map<String, Edge> edges = new HashMap<>();
         Set<String> ids = new HashSet<>();
@@ -260,7 +267,7 @@ final class MpdReader {
                 case "3", "4" -> all.addAll(polygons(t));
                 case "EDGE" -> {
                     boolean mid = t[2].equals("MID");
-                    check(mid || t[2].equals("LINE"), "边类型错误");
+                    check(mid || t[2].equals("LINE"), "mpd.edge");
                     check(
                             edges.put(
                                             t[1],
@@ -269,16 +276,16 @@ final class MpdReader {
                                                     mid ? point(t, 6) : null,
                                                     point(t, mid ? 9 : 6)))
                                     == null,
-                            "重复边");
+                            "mpd.duplicate_edge");
                 }
                 case "FACE", "FRAGMENT" -> {
-                    check(ids.add(t[1]), "重复面");
+                    check(ids.add(t[1]), "mpd.duplicate_face");
                     Face face;
                     V delta = null;
                     int count;
                     if (t[0].equals("FRAGMENT")) {
                         Link link = links.remove(name + "/" + t[1]);
-                        check(link != null, "缺少 BIND");
+                        check(link != null, "mpd.missing_bind");
                         face = source(link.source);
                         delta = link.delta;
                         count = n(t[2]);
@@ -288,46 +295,49 @@ final class MpdReader {
                         V end = null;
                         for (int j = 5; j < t.length; j++) {
                             Edge e = edges.get(t[j].substring(1));
-                            check(e != null, "未知边");
+                            check(e != null, "mpd.unknown_edge");
                             if (t[j].startsWith("-")) e = new Edge(e.b, e.mid, e.a);
-                            else check(t[j].startsWith("+"), "缺少方向");
-                            check(end == null || end.equals(e.a), "边未首尾相接");
+                            else check(t[j].startsWith("+"), "mpd.direction");
+                            check(end == null || end.equals(e.a), "mpd.disconnected");
                             corners.add(e.a);
                             mids.add(e.mid);
                             end = e.b;
                         }
-                        check(corners.get(0).equals(end), "开边");
+                        check(corners.get(0).equals(end), "mpd.open");
                         if (t[2].equals("TRI6") || t[2].equals("QUAD9")) corners.addAll(mids);
                         if (t[2].equals("QUAD9")) {
                             String[] center = row(data.get(++i));
-                            check(center[0].equals("CENTER"), "缺少 CENTER");
+                            check(center[0].equals("CENTER"), "mpd.center");
                             corners.add(center[1].equals("AUTO") ? null : point(center, 1));
                         }
                         face = new Face(corners, n(t[3]));
-                        check(face.type().equals(t[2]), "面类型不符");
+                        check(face.type().equals(t[2]), "mpd.face");
                     }
-                    check(count > 0 && count <= 8192, "面数超限");
+                    check(count > 0 && count <= 8192, "mpd.count");
                     List<Tri> tris = new ArrayList<>();
                     for (int j = 0; j < count; j++) {
                         String[] tri = row(data.get(++i));
-                        check(tri[0].equals("3"), "三角面数量不符");
+                        check(tri[0].equals("3"), "mpd.triangles");
                         tris.addAll(polygons(tri));
                     }
                     if (delta == null) {
                         int d = (int) Math.sqrt(count / (face.corners() == 3 ? 1 : 2));
-                        check(d >= face.divisions() && d <= 64 && (d & (d - 1)) == 0, "细分错误");
+                        check(
+                                d >= face.divisions() && d <= 64 && (d & (d - 1)) == 0,
+                                "mpd.subdivision");
                         List<Tri> calculated = face.tessellate(d);
                         check(
                                 calculated.size() == count
                                         && vertices(tris).equals(vertices(calculated)),
-                                "面与节点冲突 " + t[1]);
+                                "mpd.mismatch",
+                                t[1]);
                     }
                     parts.add(new Form.Part(face, delta, tris));
                     all.addAll(tris);
                 }
-                default -> throw fail("不支持的几何指令 " + t[0]);
+                default -> throw fail("mpd.unsupported", t[0]);
             }
-            check(all.size() <= 8192, "三角形过多");
+            check(all.size() <= 8192, "mpd.limit");
         }
         Form f = new Form(new Mesh(all, solid, thickness), parts);
         models.put(name, f);

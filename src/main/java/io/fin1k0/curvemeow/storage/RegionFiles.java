@@ -67,10 +67,16 @@ public final class RegionFiles {
         Files.delete(marker);
     }
 
+    private static final class RegionTooLarge extends IOException {
+        RegionTooLarge() {
+            super("MPD exceeds region limit");
+        }
+    }
+
     private static Map<V, Entry> decode(Region region, Path path) throws IOException {
         try (var in = new ZstdInputStream(Files.newInputStream(path)).setLongMax(26)) {
             byte[] bytes = in.readNBytes(Mpd.REGION_LIMIT + 1);
-            if (bytes.length > Mpd.REGION_LIMIT) throw new IOException("MPD exceeds region limit");
+            if (bytes.length > Mpd.REGION_LIMIT) throw new RegionTooLarge();
             String text =
                     StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
             return Mpd.readRegion(region, text);
@@ -86,8 +92,7 @@ public final class RegionFiles {
         try {
             return decode(region, path);
         } catch (IOException error) {
-            if (!Files.exists(backup) || error.getMessage().contains("exceeds region limit"))
-                throw error;
+            if (!Files.exists(backup) || error instanceof RegionTooLarge) throw error;
             var restored = decode(region, backup);
             if (Files.exists(path))
                 Files.move(path, dir.resolve(region.name() + ".bad-" + UUID.randomUUID()));

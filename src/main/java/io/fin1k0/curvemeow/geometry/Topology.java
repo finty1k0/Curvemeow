@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.*;
 
 /** Validate vertex links and reject intersecting boundaries before building collision data. */
@@ -32,10 +34,9 @@ final class Topology {
             int count = 0;
             do {
                 current = ring.get(current);
-                if (current == null || ++count > ring.size())
-                    throw new IllegalArgumentException("Broken vertex link");
+                if (current == null || ++count > ring.size()) throw new Problem("geometry.link");
             } while (!current.equals(start));
-            if (count != ring.size()) throw new IllegalArgumentException("Non-manifold vertex");
+            if (count != ring.size()) throw new Problem("geometry.vertex");
         }
         bounds.sort(Comparator.comparingDouble(b -> b.min.x()));
         for (int i = 0; i < bounds.size(); i++) {
@@ -44,8 +45,7 @@ final class Topology {
                 Bounds b = bounds.get(j);
                 if (b.min.x() > a.max.x()) break;
                 if (!a.overlaps(b)) continue;
-                if (intersects(a.t, b.t))
-                    throw new IllegalArgumentException("Self-intersection near " + a.t.a());
+                if (intersects(a.t, b.t)) throw new Problem("geometry.intersection", a.t.a());
             }
         }
     }

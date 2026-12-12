@@ -2,6 +2,8 @@ package io.fin1k0.curvemeow.templates;
 
 import static java.nio.file.StandardCopyOption.*;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -14,8 +16,7 @@ public final class Library {
     }
 
     private Path file(String name) {
-        if (!name.matches("[\\p{L}0-9_ -]{1,48}"))
-            throw new IllegalArgumentException("模板名限 1–48 个字母、数字、空格、下划线或短横线");
+        if (!name.matches("[\\p{L}0-9_ -]{1,48}")) throw new Problem("template.name");
         return directory.resolve(name + ".mpd");
     }
 
@@ -47,7 +48,7 @@ public final class Library {
 
     public Mpd.Template load(String name) throws IOException {
         Path path = file(name);
-        if (Files.size(path) > Mpd.TEMPLATE_LIMIT) throw new IOException("模板过大");
+        if (Files.size(path) > Mpd.TEMPLATE_LIMIT) throw new Problem("template.size");
         return Mpd.read(Files.readString(path));
     }
 
@@ -61,14 +62,13 @@ public final class Library {
                         + "1 7 0 0 0 1 0 0 0 1 0 0 0 1 paste.ldr\n"
                         + "0 FILE paste.ldr\n"
                         + "0 !MESHTILES SHAPE ";
-        try {
-            return Mpd.read(
-                    header + (solid ? "SOLID AUTO" : "SURFACE SHEET " + thickness) + "\n" + text);
-        } catch (IllegalArgumentException e) {
-            var m = java.util.regex.Pattern.compile("第 (\\d+) 行").matcher(e.getMessage());
-            if (!m.find()) throw e;
-            throw new IllegalArgumentException(
-                    m.replaceFirst("第 " + Math.max(1, Integer.parseInt(m.group(1)) - 7) + " 行"), e);
-        }
+        return new MpdReader(
+                        header
+                                + (solid ? "SOLID AUTO" : "SURFACE SHEET " + thickness)
+                                + "\n"
+                                + text,
+                        null,
+                        7)
+                .template;
     }
 }

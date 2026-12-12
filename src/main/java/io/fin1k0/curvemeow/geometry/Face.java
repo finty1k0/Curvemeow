@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.*;
 import java.util.function.UnaryOperator;
 
@@ -9,21 +11,21 @@ public record Face(List<V> nodes, int minDiv) {
         nodes = Collections.unmodifiableList(new ArrayList<>(nodes));
         int count = nodes.size();
         if (count != 3 && count != 4 && count != 6 && count != 9)
-            throw new IllegalArgumentException("Invalid node count");
+            throw new Problem("geometry.nodes");
         if (count <= 4 ? minDiv != 1 : !List.of(2, 4, 8, 16).contains(minDiv))
-            throw new IllegalArgumentException("Invalid minDiv");
+            throw new Problem("geometry.min_div");
         int n = count == 6 ? 3 : Math.min(count, 4);
         if (new HashSet<>(nodes.subList(0, n)).size() != n || nodes.subList(0, n).contains(null))
-            throw new IllegalArgumentException("Missing or repeated corner");
+            throw new Problem("geometry.corner");
         if (count == 4) {
             V normal = new Tri(nodes.get(0), nodes.get(1), nodes.get(2)).normal();
             if (Math.abs(normal.dot(nodes.get(3).minus(nodes.get(0)))) > 1e-10)
-                throw new IllegalArgumentException("QUAD4 不共面");
+                throw new Problem("geometry.plane");
             for (int i = 1; i < 4; i++)
                 if (new Tri(nodes.get(i), nodes.get((i + 1) % 4), nodes.get((i + 2) % 4))
                                 .cross()
                                 .dot(normal)
-                        <= 0) throw new IllegalArgumentException("QUAD4 非凸或绕序错误");
+                        <= 0) throw new Problem("geometry.convex");
         }
     }
 
@@ -127,7 +129,7 @@ public record Face(List<V> nodes, int minDiv) {
             if (n >= 8 && n <= 64 && bounded(n, bound)) break;
             n *= 2;
         }
-        if (n > 64) throw new IllegalArgumentException("超过最大细分 64");
+        if (n > 64) throw new Problem("geometry.divisions");
         return n;
     }
 

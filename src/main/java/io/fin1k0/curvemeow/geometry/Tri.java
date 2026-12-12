@@ -1,12 +1,13 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.util.List;
 import java.util.function.UnaryOperator;
 
 public record Tri(V a, V b, V c) {
     public Tri {
-        if (b.minus(a).cross(c.minus(a)).sq() == 0)
-            throw new IllegalArgumentException("Degenerate triangle");
+        if (b.minus(a).cross(c.minus(a)).sq() == 0) throw new Problem("geometry.degenerate");
     }
 
     public V cross() {

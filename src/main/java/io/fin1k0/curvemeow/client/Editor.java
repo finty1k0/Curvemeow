@@ -46,7 +46,7 @@ public final class Editor {
         try {
             fn.run();
         } catch (RuntimeException e) {
-            say(Objects.toString(e.getMessage(), "操作失败"));
+            say(io.fin1k0.curvemeow.forge.Messages.failure(e).getString());
         }
     }
 
@@ -308,10 +308,9 @@ public final class Editor {
         if (!r.id().equals(pending)) return;
         pending = null;
         if (r.accepted()) reset();
-        else if (target != null && r.message().contains("版本冲突")) {
+        else if (target != null && r.status() == Wire.Status.CONFLICT) {
             original = Edits.target(mc.level, target);
-            choices = List.of();
-            selected = -1;
+            cancelPreview();
         }
     }
 

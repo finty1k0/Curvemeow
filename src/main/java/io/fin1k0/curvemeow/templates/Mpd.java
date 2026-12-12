@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.templates;
 
 import static io.fin1k0.curvemeow.geometry.V.S;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.geometry.*;
 
 import java.nio.charset.StandardCharsets;
@@ -51,7 +52,7 @@ public final class Mpd {
     private final Map<List<Design.Step>, String> histories = new LinkedHashMap<>();
 
     public static String template(Design d, boolean recipe) {
-        if (recipe && d.history().isEmpty()) throw new IllegalArgumentException("当前没有切法");
+        if (recipe && d.history().isEmpty()) throw new Problem("history.empty");
         Mpd m = new Mpd();
         m.header
                 .append(META)
@@ -153,7 +154,7 @@ public final class Mpd {
                 });
         String out = header.append(refs).append(body).toString().replace("\n", "\r\n");
         if (out.getBytes(StandardCharsets.UTF_8).length > limit)
-            throw new IllegalArgumentException("MPD 文件过大");
+            throw new Problem("template.mpd_size");
         return out;
     }
 

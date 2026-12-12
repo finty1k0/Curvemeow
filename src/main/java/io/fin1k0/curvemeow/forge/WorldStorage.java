@@ -8,7 +8,6 @@ import io.fin1k0.curvemeow.templates.Mpd.*;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -46,8 +45,7 @@ public final class WorldStorage {
     private static void report(ServerLevel l, Exception e) {
         LogUtils.getLogger().error("CurveMeow storage failure in {}", Edits.dim(l), e);
         for (var player : l.players())
-            if (player.hasPermissions(2))
-                player.sendSystemMessage(Component.literal("CurveMeow 存档异常 · " + e.getMessage()));
+            if (player.hasPermissions(2)) player.sendSystemMessage(Messages.text("error.storage"));
     }
 
     @SubscribeEvent

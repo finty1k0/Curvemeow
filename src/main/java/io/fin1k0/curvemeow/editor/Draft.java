@@ -1,5 +1,6 @@
 package io.fin1k0.curvemeow.editor;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.geometry.*;
 
 import java.util.*;
@@ -54,7 +55,7 @@ public final class Draft {
     }
 
     public void selectNode() {
-        if (active == null || !curved) throw new IllegalArgumentException("请先选完曲面角点");
+        if (active == null || !curved) throw new Problem("draft.corners");
         node = node < corners || node + 1 == active.nodes().size() ? corners : node + 1;
         cursor = active.point(node).snap();
         axes = null;
@@ -65,7 +66,7 @@ public final class Draft {
         if (axes == null) axes = directions;
         V next = cursor.plus(axes.get(axis).mul((double) sign / grid)).snap();
         if (!multi()) next = next.max(V.ZERO).min(V.ONE);
-        if (next.len() > 20) throw new IllegalArgumentException("超出编辑范围");
+        if (next.len() > 20) throw new Problem("draft.range");
         if (node >= 0) {
             if (node < corners * 2) {
                 Mesh.Edge shared =
@@ -79,7 +80,7 @@ public final class Draft {
                         if (!shared.equals(
                                 new Mesh.Edge(f.point(j), f.point((j + 1) % f.corners())).key()))
                             continue;
-                        if (f.minDiv() == 1) throw new IllegalArgumentException("与平面共享的边必须保持直线");
+                        if (f.minDiv() == 1) throw new Problem("draft.edge");
                         faces.set(i, f.with(j + f.corners(), next));
                     }
                 }
@@ -92,15 +93,15 @@ public final class Draft {
     public void select() {
         if (active != null) {
             if (faces.size() >= 64 || multi() && !faces.isEmpty())
-                throw new IllegalArgumentException("请先预览已有面片");
+                throw new Problem("draft.preview");
             faces.add(active);
             active = null;
             points.clear();
             unlock();
             return;
         }
-        if (cursor == null) throw new IllegalArgumentException("请瞄准石头或橡木木板");
-        if (points.contains(cursor)) throw new IllegalArgumentException("重复角点");
+        if (cursor == null) throw new Problem("draft.aim");
+        if (points.contains(cursor)) throw new Problem("draft.duplicate");
         if (points.size() + 1 == corners) {
             var all = new ArrayList<>(points);
             all.add(cursor);

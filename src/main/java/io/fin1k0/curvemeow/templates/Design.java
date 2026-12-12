@@ -1,5 +1,6 @@
 package io.fin1k0.curvemeow.templates;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.geometry.*;
 
 import java.util.*;
@@ -11,7 +12,7 @@ public record Design(Form shape, List<Step> history) {
 
     public Design {
         history = List.copyOf(history);
-        if (history.size() > 128) throw new IllegalArgumentException("历史已达 128 步，请保存或清空");
+        if (history.size() > 128) throw new Problem("history.full");
     }
 
     public Design replay(List<Step> steps) {
@@ -24,10 +25,10 @@ public record Design(Form shape, List<Step> history) {
                         Surgery.choices(next, step.patch, step.add).stream()
                                 .filter(c -> Surgery.inside(c.region(), step.seed))
                                 .findFirst()
-                                .orElseThrow(() -> new IllegalArgumentException("参考点失效"))
+                                .orElseThrow(() -> new Problem("history.seed"))
                                 .result();
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("第 " + i + " 步 " + e.getMessage(), e);
+                throw new Problem("error.step", i, e);
             }
         }
         var combined = new ArrayList<>(history);
