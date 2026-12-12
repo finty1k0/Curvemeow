@@ -23,6 +23,7 @@ abstract class ChunkMixin {
             return;
         var chunk = (LevelChunk) (Object) this;
         if (!(chunk.getLevel() instanceof ServerLevel l) || !l.getServer().isSameThread()) return;
+        if (WorldSync.staging(l, p)) return;
         var old = Cells.get(l, p);
         if (old != null || Cells.of(l).group(p) != null) {
             Cells.of(l).group(p, null);

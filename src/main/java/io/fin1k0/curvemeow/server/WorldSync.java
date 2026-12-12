@@ -47,6 +47,35 @@ public final class WorldSync {
                         updates));
     }
 
+    // setBlock calls ChunkMixin synchronously. A batch publishes its own final state.
+    private static final ThreadLocal<Map.Entry<ServerLevel, BlockPos>> placing =
+            new ThreadLocal<>();
+
+    public static boolean staging(ServerLevel level, BlockPos pos) {
+        var value = placing.get();
+        return value != null && value.getKey() == level && value.getValue().equals(pos);
+    }
+
+    static void place(
+            ServerLevel level,
+            BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState state) {
+        if (level.getBlockState(pos).equals(state)) return;
+        if (placing.get() != null) throw new IllegalStateException("Nested placement");
+        placing.set(Map.entry(level, pos));
+        try {
+            if (!level.setBlock(
+                            pos,
+                            state,
+                            net.minecraft.world.level.block.Block.UPDATE_CLIENTS
+                                    | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE)
+                    || !level.getBlockState(pos).equals(state))
+                throw new IllegalArgumentException("Could not place " + pos);
+        } finally {
+            placing.remove();
+        }
+    }
+
     public static void publish(ServerLevel l, Map<BlockPos, Cells.Cell> changes) {
         var cells = Cells.of(l);
         WorldStorage.changed(l, changes);

@@ -14,7 +14,6 @@ import io.fin1k0.curvemeow.templates.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.*;
-import net.minecraft.world.phys.AABB;
 
 import java.util.*;
 
@@ -109,17 +108,7 @@ public final class Edits {
                 Design d = entry.getValue();
                 bytes += Mpd.template(d, !d.history().isEmpty()).length();
                 check(bytes <= 8 << 20, "edit.limit");
-                var hull = Cells.hull(d.shape().mesh());
-                for (var entity :
-                        l.getEntities(
-                                (net.minecraft.world.entity.Entity) null,
-                                new AABB(p),
-                                e -> e.isAlive() && !e.isSpectator() && !e.noPhysics)) {
-                    check(
-                            !hull.overlaps(
-                                    Cells.box(entity.getBoundingBox()).move(Cells.v(p).mul(-1))),
-                            "edit.overlap");
-                }
+                check(!BatchEdits.blocked(l, p, d), "edit.overlap");
                 var old = Cells.of(l).at(p);
                 previous.put(p, old == null ? Design.CUBE : old.design());
                 ready.put(
