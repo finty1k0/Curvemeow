@@ -5,9 +5,12 @@ import static io.fin1k0.curvemeow.client.Labels.tr;
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.WorldQueries;
 import io.fin1k0.curvemeow.geometry.V;
+import io.fin1k0.curvemeow.item.TemplateData;
 import io.fin1k0.curvemeow.item.ToolKind;
 import io.fin1k0.curvemeow.sync.Action;
+import io.fin1k0.curvemeow.sync.Wire;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.*;
@@ -33,8 +36,35 @@ final class ToolActions {
                 if (Cells.get(session.mc.level, pos) == null) throw new Problem("tool.original");
                 editor.direct(pos, Action.RESET, "");
             }
-            case TEMPLATE -> throw new Problem("tool.blank");
+            case TEMPLATE -> template(shift);
         }
+    }
+
+    private static void template(boolean save) {
+        var mc = session.mc;
+        var stack = mc.player.getMainHandItem();
+        var reference = TemplateData.reference(mc.player);
+        if (!save && !TemplateData.filled(stack)) throw new Problem("tool.blank");
+        BlockPos pos = aimed();
+        if (!save) {
+            editor.direct(pos, Action.APPLY_TEMPLATE, reference);
+            return;
+        }
+        int steps = WorldQueries.current(mc.level, pos).history().size();
+        if (steps == 0) throw new Problem("history.empty");
+        var target = Wire.Target.at(mc.level, pos);
+        var level = mc.level;
+        mc.setScreen(
+                new TemplateNameScreen(
+                        stack.copy(),
+                        steps,
+                        name -> {
+                            if (mc.level != level
+                                    || mc.player == null
+                                    || !TemplateData.reference(mc.player).equals(reference))
+                                throw new Problem("tool.changed");
+                            editor.direct(target, Action.SAVE_TEMPLATE, reference + name);
+                        }));
     }
 
     private static BlockPos hit() {

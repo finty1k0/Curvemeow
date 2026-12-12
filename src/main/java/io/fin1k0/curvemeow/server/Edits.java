@@ -7,6 +7,7 @@ import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.forge.Cells;
 import io.fin1k0.curvemeow.forge.Messages;
 import io.fin1k0.curvemeow.geometry.*;
+import io.fin1k0.curvemeow.item.TemplateData;
 import io.fin1k0.curvemeow.sync.*;
 import io.fin1k0.curvemeow.templates.*;
 
@@ -55,6 +56,13 @@ public final class Edits {
         ServerLevel l = player.serverLevel();
         Map<UUID, Reply> recent = seen.computeIfAbsent(player, k -> new LinkedHashMap<>());
         if (recent.containsKey(r.id())) return recent.get(r.id());
+        Reply reply = execute(player, l, r);
+        recent.put(r.id(), reply);
+        if (recent.size() > 64) recent.remove(recent.keySet().iterator().next());
+        return reply;
+    }
+
+    private static Reply execute(ServerPlayer player, ServerLevel l, Request r) {
         Reply reply;
         try {
             check(player.isCreative() && dim(l).equals(r.dimension()), "edit.mode");
@@ -68,7 +76,30 @@ public final class Edits {
                 verify(player, t);
                 check(expected.add(t.pos()), "edit.duplicate");
             }
-            Map<BlockPos, Design> changes = back ? last.previous() : EditOperations.resolve(l, r);
+            Map<BlockPos, Design> changes;
+            if (r.action() == Action.SAVE_TEMPLATE || r.action() == Action.APPLY_TEMPLATE) {
+                check(versions.size() == 1, "edit.targets");
+                String ref = TemplateData.reference(player);
+                check(r.text().startsWith(ref), "tool.changed");
+                BlockPos pos = versions.get(0).pos();
+                var stack = player.getMainHandItem();
+                Design current = current(l, pos);
+                if (r.action() == Action.SAVE_TEMPLATE) {
+                    String name = r.text().substring(ref.length()).strip();
+                    TemplateData.save(stack, current, name);
+                    player.getInventory().setChanged();
+                    player.inventoryMenu.broadcastChanges();
+                    return new Reply(
+                            r.id(),
+                            dim(l),
+                            Messages.text("tool.saved", name),
+                            Status.OK,
+                            null,
+                            0,
+                            List.of());
+                }
+                changes = Map.of(pos, TemplateData.read(stack).apply(current));
+            } else changes = back ? last.previous() : EditOperations.resolve(l, r);
             check(changes.keySet().equals(expected), "edit.changed");
             Map<BlockPos, Design> previous = new LinkedHashMap<>();
             Map<BlockPos, Cells.Cell> ready = new LinkedHashMap<>();
@@ -134,8 +165,6 @@ public final class Edits {
                             0,
                             List.of());
         }
-        recent.put(r.id(), reply);
-        if (recent.size() > 64) recent.remove(recent.keySet().iterator().next());
         return reply;
     }
 }

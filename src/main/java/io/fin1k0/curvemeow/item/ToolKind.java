@@ -1,7 +1,5 @@
 package io.fin1k0.curvemeow.item;
 
-import io.fin1k0.curvemeow.CurveMeow;
-
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -35,12 +33,12 @@ public enum ToolKind {
         return stack.getItem() instanceof EditorItem i ? i.kind : null;
     }
 
-    public static void register(IEventBus bus) {
-        var items = DeferredRegister.create(ForgeRegistries.ITEMS, CurveMeow.ID);
+    public static void register(String namespace, IEventBus bus) {
+        var items = DeferredRegister.create(ForgeRegistries.ITEMS, namespace);
         for (ToolKind kind : values())
             kind.item = items.register(kind.id, () -> new EditorItem(kind));
         items.register(bus);
-        var tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, CurveMeow.ID);
+        var tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, namespace);
         tabs.register(
                 "tools",
                 () ->
@@ -61,6 +59,14 @@ public enum ToolKind {
         EditorItem(ToolKind kind) {
             super(new Item.Properties().stacksTo(1));
             this.kind = kind;
+        }
+
+        @Override
+        public Component getName(ItemStack stack) {
+            if (kind != TEMPLATE) return super.getName(stack);
+            return TemplateData.filled(stack)
+                    ? Component.translatable("curvemeow.tool.named", TemplateData.name(stack))
+                    : Component.translatable("curvemeow.tool.empty");
         }
 
         @Override

@@ -260,5 +260,17 @@
   "curvemeow.panel.advanced": "Advanced tools",
   "curvemeow.panel.multi_toggle": "Multi-block %s",
   "curvemeow.panel.sheet_toggle": "Sheet %s",
-  "curvemeow.panel.files": "File templates · Enter to confirm preview"
+  "curvemeow.panel.files": "File templates · Enter to confirm preview",
+  "curvemeow.tool.changed": "The held template changed. Try again.",
+  "curvemeow.tool.invalid_name": "Enter a name of 1–48 characters.",
+  "curvemeow.tool.saved": "Saved template · %s",
+  "curvemeow.tool.empty": "Empty Template",
+  "curvemeow.tool.named": "Template · %s",
+  "curvemeow.tool.invalid_data": "Cannot read this template.",
+  "curvemeow.tool.title": "Name your template",
+  "curvemeow.tool.replace": "Replace template",
+  "curvemeow.tool.confirm_name": "Confirm",
+  "curvemeow.tool.steps": "Cut and fill steps · %s",
+  "curvemeow.tool.replace_hint": "Confirm to replace “%s”",
+  "curvemeow.tool.hint": "Template name"
 }

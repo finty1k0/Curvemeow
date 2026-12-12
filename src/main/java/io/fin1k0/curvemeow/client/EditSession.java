@@ -16,7 +16,7 @@ import java.util.*;
 final class EditSession {
     final Draft draft = new Draft();
     final Minecraft mc = Minecraft.getInstance();
-    boolean enabled, pinned;
+    boolean enabled, pinned, saving;
     BlockPos target, hover;
     Wire.Target original;
     List<Surgery.Choice> choices = List.of();
@@ -46,6 +46,7 @@ final class EditSession {
         reset();
         enabled = false;
         hover = null;
+        saving = false;
         pending = null;
         editingLevel = null;
     }
@@ -66,6 +67,10 @@ final class EditSession {
     void reply(Wire.Reply r) {
         if (!r.id().equals(pending)) return;
         pending = null;
+        if (saving) {
+            saving = false;
+            return;
+        }
         if (r.accepted()) {
             BlockPos keep = pinned ? target : null;
             reset();

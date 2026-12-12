@@ -152,16 +152,18 @@ final class Editor {
 
     void direct(BlockPos target, Action action, String payload) {
         if (session.hasWork()) throw new Problem("tool.unfinished");
+        direct(Wire.Target.at(session.mc.level, target), action, payload);
+    }
+
+    void direct(Wire.Target target, Action action, String payload) {
+        if (session.pending != null) throw new Problem("hud.wait");
         session.enabled = true;
         session.editingLevel = session.mc.level;
         var id = UUID.randomUUID();
         Wire.send(
                 new Wire.Request(
-                        id,
-                        WorldQueries.dim(session.mc.level),
-                        action,
-                        List.of(Wire.Target.at(session.mc.level, target)),
-                        payload));
+                        id, WorldQueries.dim(session.mc.level), action, List.of(target), payload));
+        session.saving = action == Action.SAVE_TEMPLATE;
         session.pending = id;
     }
 

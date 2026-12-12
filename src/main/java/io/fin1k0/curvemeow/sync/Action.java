@@ -4,6 +4,8 @@ package io.fin1k0.curvemeow.sync;
 public enum Action {
     APPLY("apply"),
     RESET("reset"),
+    SAVE_TEMPLATE("saveTemplate"),
+    APPLY_TEMPLATE("applyTemplate"),
     CUT_POSITIVE("cutPositive"),
     CUT_NEGATIVE("cutNegative"),
     BATCH_ADD("batchAdd"),

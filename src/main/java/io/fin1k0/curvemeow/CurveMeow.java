@@ -12,7 +12,7 @@ public final class CurveMeow {
     public static final String ID = "curvemeow";
 
     public CurveMeow() {
-        ToolKind.register(FMLJavaModLoadingContext.get().getModEventBus());
+        ToolKind.register(ID, FMLJavaModLoadingContext.get().getModEventBus());
         Wire.init(Edits::handle);
     }
 }
