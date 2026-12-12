@@ -1,0 +1,58 @@
+package io.fin1k0.curvemeow.client;
+
+import static org.lwjgl.glfw.GLFW.*;
+
+public final class EditorInput {
+    private static final Editor editor = Editor.INSTANCE;
+    private static final EditSession session = editor.session;
+
+    private static boolean key(int key, int action, int mods) {
+        if (!session.enabled || session.mc.screen != null || action == GLFW_RELEASE) return false;
+        boolean shift = (mods & GLFW_MOD_SHIFT) != 0;
+        if (key == GLFW_KEY_Z && (mods & GLFW_MOD_CONTROL) != 0) {
+            editor.attempt(() -> editor.send(true));
+            return true;
+        }
+        Runnable fn =
+                switch (key) {
+                    case GLFW_KEY_ESCAPE ->
+                            () -> {
+                                if (session.draft.locked() || session.draft.node >= 0)
+                                    session.draft.unlock();
+                                else if (session.preview != null) session.cancelPreview();
+                                else if (session.target != null) session.reset();
+                                else session.stop();
+                            };
+                    case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> () -> editor.send(false);
+                    case GLFW_KEY_TAB -> editor.previews::cycle;
+                    case GLFW_KEY_BACKSPACE ->
+                            () -> {
+                                if (session.preview != null) session.cancelPreview();
+                                else session.draft.back();
+                            };
+                    case GLFW_KEY_N -> session.draft::selectNode;
+                    case GLFW_KEY_C -> session.draft::toggleCurve;
+                    case GLFW_KEY_LEFT, GLFW_KEY_RIGHT ->
+                            () -> editor.move(0, key == GLFW_KEY_LEFT ? -1 : 1);
+                    case GLFW_KEY_UP, GLFW_KEY_DOWN ->
+                            () -> editor.move(shift ? 2 : 1, key == GLFW_KEY_DOWN ? -1 : 1);
+                    default -> null;
+                };
+        if (fn == null) return false;
+        if (action == GLFW_REPEAT && !(key >= GLFW_KEY_RIGHT && key <= GLFW_KEY_UP)) return true;
+        if (session.preview != null
+                && key != GLFW_KEY_TAB
+                && key != GLFW_KEY_ENTER
+                && key != GLFW_KEY_KP_ENTER
+                && key != GLFW_KEY_ESCAPE
+                && key != GLFW_KEY_BACKSPACE) return true;
+        editor.attempt(fn);
+        return true;
+    }
+
+    public static boolean intercept(int key, int scan, int action, int mods) {
+        return session.enabled
+                && session.mc.screen == null
+                && key(EditorKeys.action(key, scan), action, mods);
+    }
+}

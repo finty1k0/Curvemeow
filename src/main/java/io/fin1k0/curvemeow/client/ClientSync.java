@@ -79,7 +79,7 @@ public final class ClientSync {
             level.getLightEngine().checkBlock(p);
         }
         if (!r.id().equals(Wire.PUSH) && mc.player != null) {
-            Editor.reply(r);
+            Editor.INSTANCE.session.reply(r);
             mc.player.displayClientMessage(
                     Component.literal("CurveMeow · ").append(r.message()), true);
         }

@@ -1,0 +1,199 @@
+package io.fin1k0.curvemeow.client;
+
+import static io.fin1k0.curvemeow.client.EditorKeys.label;
+import static io.fin1k0.curvemeow.client.Labels.*;
+
+import static org.lwjgl.glfw.GLFW.*;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.*;
+
+import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.geometry.*;
+
+import net.minecraft.client.renderer.*;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.*;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.*;
+
+@Mod.EventBusSubscriber(modid = "curvemeow", value = Dist.CLIENT)
+public final class EditorOverlay {
+    private static final EditSession session = Editor.INSTANCE.session;
+
+    static String xyz(V p) {
+        return String.format(Locale.ROOT, "%.4f  %.4f  %.4f", p.x(), p.y(), p.z());
+    }
+
+    private static String axis(V v) {
+        return (v.dot(V.ONE) > 0 ? "+" : "-") + (v.x() != 0 ? "X" : v.y() != 0 ? "Y" : "Z");
+    }
+
+    @SubscribeEvent
+    public static void hud(RenderGuiEvent.Post e) {
+        if (!session.enabled || session.mc.screen != null || session.mc.options.hideGui) return;
+        var gui = e.getGuiGraphics();
+        var lines = new ArrayList<String>();
+        var mode = modeName(session.draft.mode);
+        lines.add(
+                "CurveMeow   ·   "
+                        + (session.draft.multi() ? tr("hud.multi", mode) : mode)
+                        + "   /   "
+                        + (session.draft.corners == 3 ? "TRI" : "QUAD")
+                        + (session.draft.curved
+                                ? (session.draft.corners == 3 ? 6 : 9)
+                                : session.draft.corners)
+                        + "   /   1:"
+                        + session.draft.grid);
+        if (session.preview != null) {
+            lines.add(session.preview.label().getString());
+            lines.add(tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
+        } else {
+            lines.add(
+                    (session.target == null ? tr("hud.aim") : session.target.toShortString())
+                            + "    "
+                            + (session.draft.cursor == null ? "—" : xyz(session.draft.cursor)));
+            String lockLabel =
+                    session.draft.locked()
+                            ? tr(
+                                    "hud.lock",
+                                    axis(session.draft.axes.get(0)),
+                                    axis(session.draft.axes.get(1)),
+                                    axis(session.draft.axes.get(2)))
+                            : tr("hud.free");
+            lines.add(
+                    tr(
+                            "hud.points",
+                            lockLabel,
+                            session.draft.faces.size(),
+                            session.draft.points.size(),
+                            session.draft.corners));
+            lines.add(
+                    session.draft.active != null
+                            ? tr("hud.node", label(GLFW_KEY_N), label(GLFW_KEY_C))
+                            : tr("hud.pick", label(GLFW_KEY_TAB)));
+        }
+        lines.add(
+                session.pending == null
+                        ? tr(
+                                "hud.panel",
+                                Tool.PANEL.getTranslatedKeyMessage().getString(),
+                                label(GLFW_KEY_Z))
+                        : tr("hud.wait"));
+        int y = 8;
+        for (String line : lines) {
+            gui.fill(6, y - 2, 16 + session.mc.font.width(line), y + 10, 0xb0111b25);
+            gui.drawString(session.mc.font, line, 11, y, y == 8 ? 0x77efd6 : 0xffffff);
+            y += 12;
+        }
+    }
+
+    @SubscribeEvent
+    public static void render(RenderLevelStageEvent e) {
+        if (!session.enabled
+                || e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        var base = session.target == null ? session.hover : session.target;
+        if (base == null) return;
+        V eye = Cells.v(e.getCamera().getPosition()), offset = Cells.v(base).minus(eye);
+        BufferBuilder out = Tesselator.getInstance().getBuilder();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        try {
+            out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+            var pose = e.getPoseStack().last();
+            if (session.preview != null) {
+                int color = session.preview.removal() ? 0xffff795b : 0xff57f4c5;
+                session.preview
+                        .meshes()
+                        .forEach(
+                                (p, m) -> {
+                                    V origin = Cells.v(p).minus(eye);
+                                    for (var edge : Outline.features(m))
+                                        line(
+                                                pose,
+                                                out,
+                                                origin.plus(edge.a()),
+                                                origin.plus(edge.b()),
+                                                color);
+                                });
+            } else {
+                for (Face f : session.draft.faces) wire(f, offset, pose, out);
+                if (session.draft.active != null) {
+                    wire(session.draft.active, offset, pose, out);
+                    for (int i = session.draft.corners;
+                            i < session.draft.active.nodes().size();
+                            i++)
+                        mark(offset.plus(session.draft.active.point(i)), pose, out, 0xffffbf58);
+                }
+                V prev = null;
+                for (V p : session.draft.points) {
+                    mark(offset.plus(p), pose, out, 0xff67dfff);
+                    if (prev != null)
+                        line(pose, out, offset.plus(prev), offset.plus(p), 0xff67dfff);
+                    prev = p;
+                }
+                if (session.draft.cursor != null)
+                    mark(offset.plus(session.draft.cursor), pose, out, 0xffff6347);
+            }
+            draw(out);
+            if (session.preview != null) {
+                out.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                int fill = session.preview.removal() ? 0x32ff694b : 0x3232edcf;
+                session.preview
+                        .meshes()
+                        .forEach(
+                                (p, m) -> {
+                                    V origin = Cells.v(p).minus(eye);
+                                    for (Tri t : m.triangles())
+                                        for (V v : t.points())
+                                            vertex(pose, out, origin.plus(v), fill);
+                                });
+                draw(out);
+            }
+        } finally {
+            RenderSystem.enableCull();
+            RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
+            RenderSystem.disableBlend();
+        }
+    }
+
+    private static void draw(BufferBuilder b) {
+        var data = b.endOrDiscardIfEmpty();
+        if (data != null) BufferUploader.drawWithShader(data);
+    }
+
+    private static void vertex(PoseStack.Pose pose, VertexConsumer out, V p, int color) {
+        out.vertex(pose.pose(), (float) p.x(), (float) p.y(), (float) p.z())
+                .color(color)
+                .endVertex();
+    }
+
+    private static void line(PoseStack.Pose pose, VertexConsumer out, V a, V b, int color) {
+        vertex(pose, out, a, color);
+        vertex(pose, out, b, color);
+    }
+
+    static void mark(V p, PoseStack.Pose pose, VertexConsumer out, int color) {
+        for (V axis : V.AXES)
+            line(pose, out, p.minus(axis.mul(.045)), p.plus(axis.mul(.045)), color);
+    }
+
+    static void wire(Face f, V offset, PoseStack.Pose pose, VertexConsumer out) {
+        int n = f.minDiv() == 1 ? 1 : 8;
+        for (int j = 0; j <= n; j++)
+            for (int i = 0; i <= n; i++) {
+                if (f.corners() == 3 && i + j >= n) continue;
+                double u = (double) i / n, v = (double) j / n, h = 1.0 / n;
+                V p = offset.plus(f.eval(u, v));
+                if (i < n) line(pose, out, p, offset.plus(f.eval(u + h, v)), 0xff58f6c4);
+                if (j < n) line(pose, out, p, offset.plus(f.eval(u, v + h)), 0xff58f6c4);
+            }
+    }
+}

@@ -1,6 +1,6 @@
 package io.fin1k0.curvemeow.mixin;
 
-import io.fin1k0.curvemeow.client.Editor;
+import io.fin1k0.curvemeow.client.EditorInput;
 
 import net.minecraft.client.KeyboardHandler;
 
@@ -13,6 +13,6 @@ abstract class KeyboardMixin {
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void curvemeow$key(
             long window, int key, int scan, int action, int mods, CallbackInfo ci) {
-        if (Editor.intercept(key, scan, action, mods)) ci.cancel();
+        if (EditorInput.intercept(key, scan, action, mods)) ci.cancel();
     }
 }

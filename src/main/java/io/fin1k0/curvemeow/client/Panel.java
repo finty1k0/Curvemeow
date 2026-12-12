@@ -1,6 +1,5 @@
 package io.fin1k0.curvemeow.client;
 
-import static io.fin1k0.curvemeow.client.Editor.*;
 import static io.fin1k0.curvemeow.client.Labels.*;
 
 import static org.lwjgl.glfw.GLFW.*;
@@ -21,6 +20,9 @@ import java.nio.file.FileAlreadyExistsException;
 import java.util.*;
 
 final class Panel extends Screen {
+    private final Editor editor = Editor.INSTANCE;
+    private final EditSession session = editor.session;
+
     private static final Library library = new Library(FMLPaths.CONFIGDIR.get());
     private static String lastName = "ramp";
     private static int rotation;
@@ -56,13 +58,13 @@ final class Panel extends Screen {
     }
 
     private void enter() {
-        mc.setScreen(null);
+        session.mc.setScreen(null);
     }
 
     private void save(boolean recipe) throws Exception {
         String id = lastName + recipe;
         try {
-            library.save(lastName, current(), recipe, id.equals(confirm));
+            library.save(lastName, session.current(), recipe, id.equals(confirm));
         } catch (FileAlreadyExistsException e) {
             confirm = id;
             message = tr("panel.overwrite");
@@ -92,46 +94,42 @@ final class Panel extends Screen {
         btn(
                 0,
                 1,
-                draft.corners == 3 ? tr("panel.triangle") : tr("panel.quad"),
+                session.draft.corners == 3 ? tr("panel.triangle") : tr("panel.quad"),
                 () -> {
-                    if (!draft.points.isEmpty()) throw new Problem("panel.points");
-                    draft.corners = 7 - draft.corners;
+                    session.toggleCorners();
                     rebuildWidgets();
                 });
         btn(
                 1,
                 1,
-                draft.curved ? tr("panel.curve") : tr("panel.flat"),
+                session.draft.curved ? tr("panel.curve") : tr("panel.flat"),
                 () -> {
-                    draft.toggleCurve();
+                    session.cancelPreview();
+                    session.draft.toggleCurve();
                     rebuildWidgets();
                 });
         btn(
                 2,
                 1,
-                draft.multi() ? tr("panel.multi") : tr("panel.single"),
+                session.draft.multi() ? tr("panel.multi") : tr("panel.single"),
                 () -> {
-                    if (!draft.points.isEmpty() || !draft.faces.isEmpty())
-                        throw new Problem("panel.empty");
-                    reset();
-                    draft.across = !draft.across;
-                    if (draft.across) draft.curved = true;
+                    session.toggleAcross();
                     rebuildWidgets();
                 });
         btn(
                 0,
                 2,
-                tr("panel.grid", draft.grid),
+                tr("panel.grid", session.draft.grid),
                 () -> {
-                    draft.changeGrid(1);
+                    session.draft.changeGrid(1);
                     rebuildWidgets();
                 });
         btn(
                 1,
                 2,
-                tr("panel.project", toggle(draft.project)),
+                tr("panel.project", toggle(session.draft.project)),
                 () -> {
-                    draft.project = !draft.project;
+                    session.draft.project = !session.draft.project;
                     rebuildWidgets();
                 });
         btn(
@@ -139,10 +137,10 @@ final class Panel extends Screen {
                 2,
                 tr("panel.reopen"),
                 () -> {
-                    reopen();
+                    editor.reopen();
                     enter();
                 });
-        btn(0, 3, tr("panel.text"), () -> mc.setScreen(new TextPanel()));
+        btn(0, 3, tr("panel.text"), () -> session.mc.setScreen(new TextPanel()));
         btn(
                 1,
                 3,
@@ -155,7 +153,8 @@ final class Panel extends Screen {
                                                     List.of(V.ZERO, V.Z, V.ONE, new V(1, 1, 0)),
                                                     false)));
                     var step = new Design.Step(false, patch, new V(.25, .75, .5));
-                    apply(new Mpd.Template(Design.CUBE.replay(List.of(step)), true));
+                    editor.previews.apply(
+                            new Mpd.Template(Design.CUBE.replay(List.of(step)), true));
                     enter();
                 });
         btn(
@@ -163,7 +162,7 @@ final class Panel extends Screen {
                 3,
                 tr("panel.restore"),
                 () -> {
-                    restore();
+                    editor.previews.restore();
                     enter();
                 });
         btn(
@@ -184,7 +183,7 @@ final class Panel extends Screen {
                 tr("panel.apply"),
                 () -> {
                     var t = library.load(lastName);
-                    apply(
+                    editor.previews.apply(
                             new Mpd.Template(
                                     new Transform(rotation, mirror).apply(t.design()), t.recipe()));
                     enter();
@@ -210,7 +209,7 @@ final class Panel extends Screen {
                 6,
                 tr("panel.undo"),
                 () -> {
-                    send(true);
+                    editor.send(true);
                     enter();
                 });
         btn(
@@ -218,7 +217,7 @@ final class Panel extends Screen {
                 7,
                 tr("panel.exit"),
                 () -> {
-                    stop();
+                    session.stop();
                     enter();
                 });
         btn(
@@ -226,17 +225,14 @@ final class Panel extends Screen {
                 7,
                 tr("panel.clear"),
                 () -> {
-                    reset();
+                    session.reset();
                     enter();
                 });
         btn(2, 7, tr("panel.resume"), this::enter);
     }
 
     private void mode(Draft.Mode mode) {
-        if (draft.mode != mode) {
-            reset();
-            draft.mode = mode;
-        }
+        session.mode(mode);
         enter();
     }
 
@@ -244,7 +240,8 @@ final class Panel extends Screen {
     public void render(GuiGraphics g, int x, int y, float delta) {
         renderBackground(g);
         g.fill(left - 6, top - 30, left + 304, top + 195, 0xcb0b1920);
-        g.drawString(font, "CurveMeow   /   " + modeName(draft.mode), left, top - 24, 0x76f2cf);
+        g.drawString(
+                font, "CurveMeow   /   " + modeName(session.draft.mode), left, top - 24, 0x76f2cf);
         g.drawString(
                 font,
                 tr(

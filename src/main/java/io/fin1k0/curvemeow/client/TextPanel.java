@@ -1,6 +1,5 @@
 package io.fin1k0.curvemeow.client;
 
-import static io.fin1k0.curvemeow.client.Editor.*;
 import static io.fin1k0.curvemeow.client.Labels.*;
 
 import io.fin1k0.curvemeow.forge.Messages;
@@ -12,6 +11,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 final class TextPanel extends Screen {
+    private final Editor editor = Editor.INSTANCE;
+    private final EditSession session = editor.session;
+
     private MultiLineEditBox text;
     private EditBox thickness;
     private boolean solid;
@@ -72,26 +74,26 @@ final class TextPanel extends Screen {
                                 })
                         .bounds(width - 210, 6, 78, 19)
                         .build());
-        button(0, tr("text.paste"), () -> text.setValue(mc.keyboardHandler.getClipboard()));
+        button(0, tr("text.paste"), () -> text.setValue(session.mc.keyboardHandler.getClipboard()));
         button(
                 1,
                 tr("text.copy"),
                 () -> {
-                    String data = Mpd.template(current(), false);
+                    String data = Mpd.template(session.current(), false);
                     text.setValue(data);
-                    mc.keyboardHandler.setClipboard(data);
+                    session.mc.keyboardHandler.setClipboard(data);
                     status = tr("text.copied");
                 });
         button(
                 2,
                 tr("text.preview"),
                 () -> {
-                    apply(
+                    editor.previews.apply(
                             Library.paste(
                                     text.getValue(),
                                     solid,
                                     Integer.parseInt(thickness.getValue())));
-                    mc.setScreen(null);
+                    session.mc.setScreen(null);
                 });
         button(
                 3,
@@ -114,7 +116,7 @@ final class TextPanel extends Screen {
 
     @Override
     public void onClose() {
-        mc.setScreen(new Panel());
+        session.mc.setScreen(new Panel());
     }
 
     @Override

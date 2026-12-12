@@ -14,7 +14,8 @@ final class EditorKeys {
     private static final IKeyConflictContext CONTEXT =
             new IKeyConflictContext() {
                 public boolean isActive() {
-                    return Editor.enabled && Editor.mc.screen == null;
+                    return Editor.INSTANCE.session.enabled
+                            && Editor.INSTANCE.session.mc.screen == null;
                 }
 
                 public boolean conflicts(IKeyConflictContext other) {
