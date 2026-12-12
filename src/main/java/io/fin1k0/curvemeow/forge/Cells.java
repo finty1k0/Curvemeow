@@ -18,13 +18,20 @@ public final class Cells {
         Level curvemeow$level();
     }
 
-    public record Cell(Block block, Design design, long revision, Hull hull) {
+    public record Cell(Block block, Design design, long revision, Hull hull, float fill) {
         public Cell(Block block, Mesh mesh, long revision) {
             this(block, new Design(new Form(mesh), List.of()), revision);
         }
 
         public Cell(Block block, Design design, long revision) {
-            this(block, design, revision, Cells.hull(design.shape().mesh()));
+            this(
+                    block,
+                    design,
+                    revision,
+                    Cells.hull(design.shape().mesh()),
+                    design.shape().mesh().solid()
+                            ? (float) Math.min(1, design.shape().mesh().volume())
+                            : 0f);
         }
 
         public Mesh mesh() {

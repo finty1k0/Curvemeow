@@ -62,21 +62,30 @@ public final class CarvedModel extends BakedModelWrapper<BakedModel> {
 
     private List<BakedQuad> build(Mesh m) {
         List<BakedQuad> list = new ArrayList<>();
+        Map<V, List<V>> adjacent = new HashMap<>();
         for (Tri t : m.triangles()) {
-            emit(t, list);
-            if (!m.solid()) emit(t.flip(), list);
+            V normal = t.normal();
+            for (V p : t.points()) adjacent.computeIfAbsent(p, k -> new ArrayList<>()).add(normal);
+        }
+        for (int i = 0; i < m.triangles().size(); i++) {
+            Tri t = m.triangles().get(i);
+            boolean last = i == m.triangles().size() - 1;
+            emit(t, list, adjacent, 1, last && m.solid());
+            if (!m.solid()) emit(t.flip(), list, adjacent, -1, last);
         }
         return List.copyOf(list);
     }
 
-    private void emit(Tri t, List<BakedQuad> list) {
-        var builder = new QuadBakingVertexConsumer(list::add);
+    private void emit(
+            Tri t, List<BakedQuad> list, Map<V, List<V>> adjacent, int sign, boolean last) {
+        var builder = new QuadBakingVertexConsumer(q -> list.add(new SurfaceQuad(q, last)));
         V n = t.normal();
         Direction side = Direction.getNearest(n.x(), n.y(), n.z());
         var sprite = getParticleIcon(ModelData.EMPTY);
         builder.setDirection(side);
-        if (Math.max(Math.abs(n.x()), Math.max(Math.abs(n.y()), Math.abs(n.z()))) < .999999)
-            builder.setHasAmbientOcclusion(false);
+        builder.setShade(true);
+        builder.setHasAmbientOcclusion(true);
+        builder.setTintIndex(-1);
         builder.setSprite(sprite);
         for (V p : List.of(t.a(), t.b(), t.c(), t.c())) {
             double u =
@@ -92,11 +101,15 @@ public final class CarvedModel extends BakedModelWrapper<BakedModel> {
                         case DOWN -> 1 - p.z();
                         default -> 1 - p.y();
                     };
+            // Average only the smooth fan. Keep sharp corners and the rear of sheets independent.
+            V sum = V.ZERO;
+            for (V other : adjacent.get(p)) if (sign * n.dot(other) > .94) sum = sum.plus(other);
+            V smooth = sum.sq() == 0 ? n : sum.unit().mul(sign);
             builder.vertex(p.x(), p.y(), p.z())
                     .color(255, 255, 255, 255)
                     .uv(sprite.getU(16 * u), sprite.getV(16 * v))
                     .uv2(0, 0)
-                    .normal((float) n.x(), (float) n.y(), (float) n.z())
+                    .normal((float) smooth.x(), (float) smooth.y(), (float) smooth.z())
                     .endVertex();
         }
     }
