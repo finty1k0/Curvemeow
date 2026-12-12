@@ -12,7 +12,7 @@
     "EntityMixin"
   ],
   "client": [
-    "RenderRegionMixin"
+    "RenderRegionMixin", "KeyboardMixin"
   ],
   "injectors": {
     "defaultRequire": 1

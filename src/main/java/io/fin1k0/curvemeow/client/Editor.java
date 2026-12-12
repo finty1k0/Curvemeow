@@ -1,0 +1,331 @@
+package io.fin1k0.curvemeow.client;
+
+import static org.lwjgl.glfw.GLFW.*;
+
+import io.fin1k0.curvemeow.editor.Draft;
+import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.geometry.*;
+import io.fin1k0.curvemeow.sync.*;
+import io.fin1k0.curvemeow.templates.*;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.*;
+
+import org.joml.Vector3f;
+
+import java.util.*;
+
+public final class Editor {
+    static final Draft draft = new Draft();
+    static final Minecraft mc = Minecraft.getInstance();
+    static boolean enabled;
+    static BlockPos target, hover;
+    static Wire.Target original;
+    static List<Surgery.Choice> choices = List.of();
+    static int selected = -1;
+    static UUID pending;
+    static Map<BlockPos, Form> old = Map.of();
+    static Preview preview;
+
+    record Preview(
+            String action,
+            String payload,
+            List<Wire.Target> versions,
+            Map<BlockPos, Mesh> meshes,
+            String label) {}
+
+    static void say(String message) {
+        if (mc.player != null)
+            mc.player.displayClientMessage(Component.literal("CurveMeow · " + message), true);
+    }
+
+    static void attempt(Runnable fn) {
+        try {
+            fn.run();
+        } catch (RuntimeException e) {
+            say(Objects.toString(e.getMessage(), "操作失败"));
+        }
+    }
+
+    static void reset() {
+        draft.clear();
+        target = null;
+        original = null;
+        old = Map.of();
+        cancelPreview();
+        draft.cursor = null;
+    }
+
+    static void cancelPreview() {
+        preview = null;
+        choices = List.of();
+        selected = -1;
+    }
+
+    static void stop() {
+        reset();
+        enabled = false;
+        pending = null;
+    }
+
+    static void tick() {
+        if (!enabled) return;
+        if (mc.player == null || !mc.player.isCreative()) {
+            stop();
+            return;
+        }
+        if (mc.screen != null || preview != null) return;
+        hover = null;
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            BlockPos p = hit.getBlockPos();
+            if (Cells.allowed(mc.level.getBlockState(p).getBlock())) hover = p;
+            if (draft.locked() || draft.node >= 0 || draft.active != null) return;
+            if (hover != null && (target == null || draft.multi() || target.equals(p))) {
+                V origin = Cells.v(p),
+                        eye = Cells.v(mc.gameRenderer.getMainCamera().getPosition()).minus(origin);
+                V point = Cells.v(hit.getLocation()).minus(origin);
+                double radius = 16 * point.minus(eye).len() / mc.getWindow().getHeight();
+                V snap =
+                        Draft.snap(
+                                point,
+                                eye,
+                                draft.grid,
+                                Edits.current(mc.level, p).shape().mesh(),
+                                draft.project,
+                                radius);
+                draft.cursor =
+                        snap == null
+                                ? null
+                                : snap.plus(origin).minus(Cells.v(target == null ? p : target));
+                return;
+            }
+        }
+        if (!draft.locked() && draft.node < 0 && draft.active == null) draft.cursor = null;
+    }
+
+    static BlockPos lock() {
+        if (target == null) {
+            if (hover == null) throw new IllegalArgumentException("请瞄准石头或橡木木板");
+            target = hover;
+            original = Edits.target(mc.level, target);
+        }
+        return target;
+    }
+
+    static Design current() {
+        return Edits.current(mc.level, lock());
+    }
+
+    static V vec(Vector3f v) {
+        return new V(v.x(), v.y(), v.z());
+    }
+
+    static void move(int axis, int sign) {
+        lock();
+        var cam = mc.gameRenderer.getMainCamera();
+        draft.move(
+                axis,
+                sign,
+                Draft.directions(
+                        vec(cam.getLeftVector()).mul(-1),
+                        vec(cam.getUpVector()),
+                        vec(cam.getLookVector())));
+    }
+
+    static void right() {
+        if (preview != null || pending != null) return;
+        lock();
+        draft.select();
+        if (draft.active == null && draft.points.isEmpty()) say("面片已加入 · Tab 预览，或继续建面");
+    }
+
+    static void cycle() {
+        if (draft.active != null || !draft.points.isEmpty())
+            throw new IllegalArgumentException("请右键确认当前面");
+        if (draft.multi()) {
+            split();
+            return;
+        }
+        if (preview != null && choices.isEmpty()) return;
+        Form patch = Form.patch(draft.faces);
+        if (draft.mode == Draft.Mode.SHEET) {
+            apply(new Mpd.Template(new Design(patch, List.of()), false));
+            return;
+        }
+        boolean add = draft.mode == Draft.Mode.ADD;
+        if (choices.isEmpty()) choices = Surgery.choices(current().shape(), patch, add);
+        selected = (selected + 1) % choices.size();
+        var choice = choices.get(selected);
+        var step = new Design.Step(add, patch, choice.seed());
+        String payload = Mpd.template(new Design(choice.result(), List.of(step)), true);
+        preview =
+                new Preview(
+                        "apply",
+                        payload,
+                        List.of(original),
+                        Map.of(target, choice.region()),
+                        (add ? "增加" : "移除")
+                                + " "
+                                + (selected + 1)
+                                + "/"
+                                + choices.size()
+                                + " · "
+                                + String.format(Locale.ROOT, "%.5f 格³", choice.region().volume()));
+    }
+
+    static void apply(Mpd.Template t) {
+        Design next = t.apply(current());
+        preview =
+                new Preview(
+                        "apply",
+                        Mpd.template(t.design(), t.recipe()),
+                        List.of(original),
+                        Map.of(target, next.shape().mesh()),
+                        t.recipe() ? "重放 " + t.design().history().size() + " 步" : "替换形状并清空历史");
+    }
+
+    static void restore() {
+        lock();
+        preview =
+                new Preview(
+                        "reset", "", List.of(original), Map.of(target, Mesh.CUBE), "恢复完整方块并清空历史");
+    }
+
+    static void reopen() {
+        var form = current().shape();
+        if (form.parts().isEmpty()) throw new IllegalArgumentException("没有可编辑的插值面");
+        Form.Part part = form.parts().get(0);
+        BlockPos at = target;
+        if (part.delta() == null) {
+            if (form.mesh().solid()) throw new IllegalArgumentException("实体请通过切法继续编辑");
+            reset();
+            hover = at;
+            lock();
+            draft.mode = Draft.Mode.SHEET;
+            draft.reopen(part.face());
+            return;
+        }
+        BlockPos anchor = at.subtract(Edits.pos(part.delta()));
+        Map<V, Form> group = new LinkedHashMap<>();
+        Map<BlockPos, Form> collected = new LinkedHashMap<>();
+        for (V delta : Fragments.split(part.face()).keySet()) {
+            BlockPos p = anchor.offset(Edits.pos(delta));
+            Form f = Edits.current(mc.level, p).shape();
+            if (f.parts().isEmpty()) throw new IllegalArgumentException("缺片 " + p.toShortString());
+            group.put(delta, f);
+            collected.put(p, f);
+        }
+        Face source = Fragments.join(group);
+        reset();
+        hover = at;
+        lock();
+        old = collected;
+        draft.mode = Draft.Mode.SPLIT;
+        draft.reopen(source.map(v -> v.minus(part.delta())));
+    }
+
+    static void split() {
+        if (draft.faces.size() != 1) throw new IllegalArgumentException("跨格需要一张曲面");
+        Face f = draft.faces.get(0);
+        if (f.minDiv() == 1) f = Face.of(f.nodes(), true);
+        V anchor = f.nodes().stream().filter(Objects::nonNull).reduce(V::min).orElseThrow().floor();
+        var pieces = Fragments.split(f.map(v -> v.minus(anchor)));
+        Map<BlockPos, Mesh> drawing = new LinkedHashMap<>();
+        Map<BlockPos, Wire.Target> versions = new LinkedHashMap<>();
+        Form representative = null;
+        for (var entry : pieces.entrySet()) {
+            BlockPos pos = target.offset(Edits.pos(anchor.plus(entry.getKey())));
+            if (!Cells.allowed(mc.level.getBlockState(pos).getBlock()))
+                throw new IllegalArgumentException("需要石头或木板 " + pos.toShortString());
+            if (pos.equals(target)) representative = entry.getValue();
+            drawing.put(pos, entry.getValue().mesh());
+            versions.put(pos, pos.equals(target) ? original : Edits.target(mc.level, pos));
+        }
+        if (representative == null) throw new IllegalArgumentException("曲面必须经过首格");
+        old.keySet()
+                .forEach(
+                        p -> {
+                            versions.putIfAbsent(p, Edits.target(mc.level, p));
+                            drawing.putIfAbsent(p, Mesh.CUBE);
+                        });
+        versions.remove(target);
+        var ordered = new ArrayList<>(versions.values());
+        ordered.add(0, original);
+        preview =
+                new Preview(
+                        old.isEmpty() ? "split" : "rebuild",
+                        Mpd.template(new Design(representative, List.of()), false),
+                        ordered,
+                        drawing,
+                        "跨格覆盖 " + drawing.size() + " 格并清空历史");
+    }
+
+    static void send(boolean back) {
+        if (pending != null) return;
+        if (!back && preview == null) throw new IllegalArgumentException("先用 Tab 选择区域");
+        var id = UUID.randomUUID();
+        Wire.send(
+                new Wire.Request(
+                        id,
+                        Edits.dim(mc.level),
+                        back ? "undo" : preview.action,
+                        back ? List.of() : preview.versions,
+                        back ? "" : preview.payload));
+        pending = id;
+    }
+
+    static void reply(Wire.Reply r) {
+        if (!r.id().equals(pending)) return;
+        pending = null;
+        if (r.accepted()) reset();
+    }
+
+    static boolean key(int key, int action, int mods) {
+        if (!enabled || mc.screen != null || action == GLFW_RELEASE) return false;
+        boolean shift = (mods & GLFW_MOD_SHIFT) != 0;
+        if (key == GLFW_KEY_Z && (mods & GLFW_MOD_CONTROL) != 0) {
+            attempt(() -> send(true));
+            return true;
+        }
+        Runnable fn =
+                switch (key) {
+                    case GLFW_KEY_ESCAPE ->
+                            () -> {
+                                if (draft.locked() || draft.node >= 0) draft.unlock();
+                                else if (preview != null) cancelPreview();
+                                else if (target != null) reset();
+                                else stop();
+                            };
+                    case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> () -> send(false);
+                    case GLFW_KEY_TAB -> Editor::cycle;
+                    case GLFW_KEY_BACKSPACE ->
+                            () -> {
+                                if (preview != null) cancelPreview();
+                                else draft.back();
+                            };
+                    case GLFW_KEY_N -> draft::selectNode;
+                    case GLFW_KEY_C -> draft::toggleCurve;
+                    case GLFW_KEY_LEFT, GLFW_KEY_RIGHT ->
+                            () -> move(0, key == GLFW_KEY_LEFT ? -1 : 1);
+                    case GLFW_KEY_UP, GLFW_KEY_DOWN ->
+                            () -> move(shift ? 2 : 1, key == GLFW_KEY_DOWN ? -1 : 1);
+                    default -> null;
+                };
+        if (fn == null) return false;
+        if (action == GLFW_REPEAT && !(key >= GLFW_KEY_RIGHT && key <= GLFW_KEY_UP)) return true;
+        if (preview != null
+                && key != GLFW_KEY_TAB
+                && key != GLFW_KEY_ENTER
+                && key != GLFW_KEY_KP_ENTER
+                && key != GLFW_KEY_ESCAPE
+                && key != GLFW_KEY_BACKSPACE) return true;
+        attempt(fn);
+        return true;
+    }
+
+    public static boolean intercept(int key, int action, int mods) {
+        return key(key, action, mods);
+    }
+}

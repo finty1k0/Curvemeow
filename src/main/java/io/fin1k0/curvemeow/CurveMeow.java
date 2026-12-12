@@ -6,5 +6,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class CurveMeow {
     public static final String ID = "curvemeow";
 
-    public CurveMeow() {io.fin1k0.curvemeow.sync.Wire.init();}
+    public CurveMeow() {
+        io.fin1k0.curvemeow.sync.Wire.init();
+    }
 }

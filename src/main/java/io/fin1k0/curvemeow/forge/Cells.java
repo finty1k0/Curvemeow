@@ -20,12 +20,15 @@ public final class Cells {
 
     public record Cell(Block block, Design design, long revision, Hull hull) {
         public Cell(Block block, Mesh mesh, long revision) {
-            this(block,new Design(new Form(mesh),List.of()),revision);
+            this(block, new Design(new Form(mesh), List.of()), revision);
         }
-        public Cell(Block block,Design design,long revision){
-            this(block,design,revision,Cells.hull(design.shape().mesh()));
+
+        public Cell(Block block, Design design, long revision) {
+            this(block, design, revision, Cells.hull(design.shape().mesh()));
         }
-        public Mesh mesh(){return design.shape().mesh();
+
+        public Mesh mesh() {
+            return design.shape().mesh();
         }
     }
 
@@ -65,23 +68,42 @@ public final class Cells {
         return c != null && c.block == state.getBlock() ? c : null;
     }
 
-    private final Map<Long,Long> epochs=new HashMap<>();
-    private final Map<BlockPos,Long> removed=new HashMap<>();
-    public long epoch(long chunk){return epochs.getOrDefault(chunk,0L);}
-    public void epoch(long chunk,long token){epochs.put(chunk,token);}
-    public long revision(BlockPos p){Cell c=at(p);return c==null?removed.getOrDefault(p,0L):c.revision();}
-    public Map<BlockPos,Cell> chunk(long key){return Map.copyOf(chunks.getOrDefault(key,Map.of()));}
-    public Set<BlockPos> positions(long key){
-        Set<BlockPos> positions=new HashSet<>(chunk(key).keySet());
-        for(BlockPos p:removed.keySet())if(ChunkPos.asLong(p)==key)positions.add(p);
+    private final Map<Long, Long> epochs = new HashMap<>();
+    private final Map<BlockPos, Long> removed = new HashMap<>();
+
+    public long epoch(long chunk) {
+        return epochs.getOrDefault(chunk, 0L);
+    }
+
+    public void epoch(long chunk, long token) {
+        epochs.put(chunk, token);
+    }
+
+    public long revision(BlockPos p) {
+        Cell c = at(p);
+        return c == null ? removed.getOrDefault(p, 0L) : c.revision();
+    }
+
+    public Map<BlockPos, Cell> chunk(long key) {
+        return Map.copyOf(chunks.getOrDefault(key, Map.of()));
+    }
+
+    public Set<BlockPos> positions(long key) {
+        Set<BlockPos> positions = new HashSet<>(chunk(key).keySet());
+        for (BlockPos p : removed.keySet()) if (ChunkPos.asLong(p) == key) positions.add(p);
         return positions;
     }
-    public void unload(long key){
-        chunks.remove(key);epochs.remove(key);removed.keySet().removeIf(p->ChunkPos.asLong(p)==key);
+
+    public void unload(long key) {
+        chunks.remove(key);
+        epochs.remove(key);
+        removed.keySet().removeIf(p -> ChunkPos.asLong(p) == key);
     }
-    public void update(BlockPos p,Cell cell,long rev){
-        put(p,cell);
-        if(cell==null)removed.put(p.immutable(),rev);else removed.remove(p);
+
+    public void update(BlockPos p, Cell cell, long rev) {
+        put(p, cell);
+        if (cell == null) removed.put(p.immutable(), rev);
+        else removed.remove(p);
     }
 
     public Cell at(BlockPos pos) {
