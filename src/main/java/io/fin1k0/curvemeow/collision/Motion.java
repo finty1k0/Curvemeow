@@ -16,6 +16,15 @@ public record Motion(List<Obstacle> meshes, List<Box> boxes) {
         return first;
     }
 
+    public boolean canStep(Box b, V wanted) {
+        for (Obstacle o : meshes) {
+            Hit hit = o.hull.sweep(b.move(o.origin.mul(-1)), wanted);
+            if (hit != null && hit.normal().y() > EPS && hit.normal().y() < Math.sqrt(.5) - EPS)
+                return false;
+        }
+        return true;
+    }
+
     public V move(Box b, V wanted, boolean grounded) {
         V done = V.ZERO, d = wanted;
         boolean walk = grounded && wanted.y() <= 0;

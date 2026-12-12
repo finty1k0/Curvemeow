@@ -3,6 +3,7 @@ package io.fin1k0.curvemeow.client;
 import static io.fin1k0.curvemeow.client.Editor.*;
 
 import io.fin1k0.curvemeow.editor.Draft;
+import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.templates.*;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -137,19 +138,12 @@ final class Panel extends Screen {
                 "预置斜坡",
                 () -> {
                     var patch =
-                            io.fin1k0.curvemeow.geometry.Form.patch(
+                            Form.patch(
                                     List.of(
-                                            io.fin1k0.curvemeow.geometry.Face.of(
-                                                    List.of(
-                                                            io.fin1k0.curvemeow.geometry.V.ZERO,
-                                                            io.fin1k0.curvemeow.geometry.V.Z,
-                                                            io.fin1k0.curvemeow.geometry.V.ONE,
-                                                            new io.fin1k0.curvemeow.geometry.V(
-                                                                    1, 1, 0)),
+                                            Face.of(
+                                                    List.of(V.ZERO, V.Z, V.ONE, new V(1, 1, 0)),
                                                     false)));
-                    var step =
-                            new Design.Step(
-                                    false, patch, new io.fin1k0.curvemeow.geometry.V(.25, .75, .5));
+                    var step = new Design.Step(false, patch, new V(.25, .75, .5));
                     apply(new Mpd.Template(Design.CUBE.replay(List.of(step)), true));
                     enter();
                 });

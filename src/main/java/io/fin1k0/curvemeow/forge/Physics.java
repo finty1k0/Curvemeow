@@ -22,7 +22,11 @@ public final class Physics {
         AABB body = e.getBoundingBox(),
                 area =
                         body.expandTowards(move)
-                                .inflate(.001, Math.max(.61, e.getStepHeight()), .001);
+                                .inflate(
+                                        .001,
+                                        Math.max(
+                                                .61, e.getStepHeight() + move.horizontalDistance()),
+                                        .001);
         var obstacles = Cells.of(l).near(area);
         if (obstacles.isEmpty()) return null;
         List<Hull.Box> fixed = new ArrayList<>();
@@ -38,6 +42,7 @@ public final class Physics {
         if (step > 0
                 && e.onGround()
                 && move.y <= 0
+                && scene.canStep(box, wanted)
                 && result.minus(wanted).sq() > 1e-12
                 && Math.hypot(result.x(), result.z()) + 1e-7 < move.horizontalDistance()) {
             V up = scene.move(box, V.Y.mul(step), false);

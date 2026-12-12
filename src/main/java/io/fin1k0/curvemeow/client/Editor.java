@@ -358,7 +358,7 @@ public final class Editor {
         return true;
     }
 
-    public static boolean intercept(int key, int action, int mods) {
-        return key(key, action, mods);
+    public static boolean intercept(int key, int scan, int action, int mods) {
+        return enabled && mc.screen == null && key(EditorKeys.action(key, scan), action, mods);
     }
 }

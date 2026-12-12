@@ -141,12 +141,13 @@ public final class Edits {
     }
 
     static void handle(ServerPlayer player, Request r) {
+        Wire.send(player, evaluate(player, r));
+    }
+
+    static Reply evaluate(ServerPlayer player, Request r) {
         ServerLevel l = player.serverLevel();
         Map<UUID, Reply> recent = seen.computeIfAbsent(player, k -> new LinkedHashMap<>());
-        if (recent.containsKey(r.id())) {
-            Wire.send(player, recent.get(r.id()));
-            return;
-        }
+        if (recent.containsKey(r.id())) return recent.get(r.id());
         Reply reply;
         try {
             check(player.isCreative() && dim(l).equals(r.dimension()), "需要创造模式或维度已变更");
@@ -242,7 +243,7 @@ public final class Edits {
         }
         recent.put(r.id(), reply);
         if (recent.size() > 64) recent.remove(recent.keySet().iterator().next());
-        Wire.send(player, reply);
+        return reply;
     }
 
     public static void publish(ServerLevel l, Map<BlockPos, Cells.Cell> changes) {

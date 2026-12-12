@@ -1,8 +1,9 @@
 package io.fin1k0.curvemeow.client;
 
 import static io.fin1k0.curvemeow.client.Editor.*;
+import static io.fin1k0.curvemeow.client.EditorKeys.label;
 
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_K;
+import static org.lwjgl.glfw.GLFW.*;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
@@ -33,6 +34,7 @@ public final class Tool {
         @SubscribeEvent
         public static void register(RegisterKeyMappingsEvent e) {
             e.register(PANEL);
+            EditorKeys.register(e);
         }
     }
 
@@ -96,7 +98,7 @@ public final class Tool {
                         + draft.grid);
         if (preview != null) {
             lines.add(preview.label());
-            lines.add("Tab 切换   Enter 提交   Esc 返回");
+            lines.add(label(GLFW_KEY_TAB) + " 切换   " + label(GLFW_KEY_ENTER) + " 提交   Esc 返回");
         } else {
             lines.add(
                     (target == null ? "瞄准" : target.toShortString())
@@ -117,12 +119,17 @@ public final class Tool {
                             + draft.points.size()
                             + "/"
                             + draft.corners);
-            lines.add(draft.active != null ? "N 切换插值点   C 平曲   右键确认面" : "右键选点   方向键移动   Tab 预览");
+            lines.add(
+                    draft.active != null
+                            ? label(GLFW_KEY_N) + " 切换插值点   " + label(GLFW_KEY_C) + " 平曲   右键确认面"
+                            : "右键选点   方向键移动   " + label(GLFW_KEY_TAB) + " 预览");
         }
         lines.add(
                 pending == null
                         ? PANEL.getTranslatedKeyMessage().getString()
-                                + " 面板     Ctrl+Z 撤销     Esc 返回"
+                                + " 面板     Ctrl+"
+                                + label(GLFW_KEY_Z)
+                                + " 撤销     Esc 返回"
                         : "等待服务端确认…");
         int y = 8;
         for (String line : lines) {

@@ -1,1 +1,13 @@
-{"key.curvemeow.open":"Open CurveMeow editor"}
+{
+  "key.curvemeow.open": "Open CurveMeow editor",
+  "key.curvemeow.left": "Left",
+  "key.curvemeow.right": "Right",
+  "key.curvemeow.up": "Up / away",
+  "key.curvemeow.down": "Down / closer",
+  "key.curvemeow.n": "Cycle node",
+  "key.curvemeow.c": "Toggle curvature",
+  "key.curvemeow.tab": "Preview or cycle region",
+  "key.curvemeow.enter": "Commit",
+  "key.curvemeow.backspace": "Undo draft point",
+  "key.curvemeow.z": "Undo edit (hold Ctrl)"
+}

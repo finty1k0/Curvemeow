@@ -1,1 +1,13 @@
-{"key.curvemeow.open":"打开 CurveMeow 工具面板"}
+{
+  "key.curvemeow.open": "打开 CurveMeow 工具面板",
+  "key.curvemeow.left": "向左",
+  "key.curvemeow.right": "向右",
+  "key.curvemeow.up": "向上 / 远离",
+  "key.curvemeow.down": "向下 / 靠近",
+  "key.curvemeow.n": "切换插值点",
+  "key.curvemeow.c": "切换平面与曲面",
+  "key.curvemeow.tab": "预览和切换区域",
+  "key.curvemeow.enter": "提交",
+  "key.curvemeow.backspace": "退回上一步",
+  "key.curvemeow.z": "撤销提交（同时按 Ctrl）"
+}

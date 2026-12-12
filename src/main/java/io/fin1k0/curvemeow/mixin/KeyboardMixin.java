@@ -13,6 +13,6 @@ abstract class KeyboardMixin {
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void curvemeow$key(
             long window, int key, int scan, int action, int mods, CallbackInfo ci) {
-        if (Editor.intercept(key, action, mods)) ci.cancel();
+        if (Editor.intercept(key, scan, action, mods)) ci.cancel();
     }
 }
