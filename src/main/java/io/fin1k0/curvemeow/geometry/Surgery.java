@@ -61,6 +61,7 @@ public final class Surgery {
         for (Tri t : cap)
             if (base.contains(t.center()) == add)
                 throw new Problem(add ? "geometry.inside" : "geometry.outside");
+        PatchJunctions.conform(cap);
         // Even a shared edge can lie on the skin, e.g. the bottom of a V-shaped cut.
         // Leave free edges open instead of extending them to the boundary.
         Map<V, Boolean> surface = new HashMap<>();
@@ -104,7 +105,7 @@ public final class Surgery {
         return Mesh.contains(ts, p) && ts.stream().noneMatch(t -> on(t, p));
     }
 
-    private static boolean on(Tri t, V p) {
+    static boolean on(Tri t, V p) {
         V n = t.normal();
         if (Math.abs(n.dot(p.minus(t.a()))) > EPS) return false;
         for (Edge e : edges(t))
@@ -116,7 +117,7 @@ public final class Surgery {
         return triangles.stream().map(Tri::flip).toList();
     }
 
-    private static boolean between(Edge e, V p) {
+    static boolean between(Edge e, V p) {
         V d = e.b().minus(e.a()), v = p.minus(e.a());
         return v.cross(d).sq() < EPS * EPS * d.sq() && v.dot(d) >= 0 && v.dot(d) <= d.sq();
     }
