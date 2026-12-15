@@ -31,7 +31,7 @@ final class ToolActions {
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
             case ERASE -> erase(shift);
             case CUT -> editor.cut.use(shift);
-            case ADD -> region(Draft.Mode.ADD, shift);
+            case ADD -> add(shift);
             case RESTORE -> {
                 var pos = aimed();
                 if (Cells.get(session.mc.level, pos) == null) throw new Problem("tool.original");
@@ -115,15 +115,15 @@ final class ToolActions {
         editor.say(tr("tool.erased"));
     }
 
-    private static void region(Draft.Mode mode, boolean cycle) {
+    private static void add(boolean cycle) {
         Draft draft = session.draft;
         if (session.target == null) throw new Problem("tool.draw");
         if (draft.active != null) draft.select();
         if (!draft.points.isEmpty()) throw new Problem("draft.finish");
         if (draft.faces.isEmpty()) throw new Problem("tool.draw");
-        if (draft.mode != mode) {
+        if (draft.mode != Draft.Mode.ADD) {
             session.cancelPreview();
-            draft.mode = mode;
+            draft.mode = Draft.Mode.ADD;
         }
         if (session.preview != null && !cycle) editor.send(false);
         else editor.previews.cycle();

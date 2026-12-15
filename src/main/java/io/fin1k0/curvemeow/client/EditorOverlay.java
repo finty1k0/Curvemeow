@@ -8,6 +8,7 @@ import static org.lwjgl.glfw.GLFW.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 
+import io.fin1k0.curvemeow.editor.Draft;
 import io.fin1k0.curvemeow.forge.Cells;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.item.ToolKind;
@@ -42,11 +43,7 @@ public final class EditorOverlay {
         var draft = session.draft;
         var cut = Editor.INSTANCE.cut;
         var preview = session.preview != null ? session.preview : cut.shown();
-        var mode =
-                modeName(
-                        kind == ToolKind.CUT
-                                ? io.fin1k0.curvemeow.editor.Draft.Mode.CUT
-                                : draft.mode);
+        var mode = modeName(kind == ToolKind.CUT ? Draft.Mode.CUT : draft.mode);
         lines.add(
                 session.target.toShortString()
                         + "    "
@@ -142,7 +139,7 @@ public final class EditorOverlay {
                     }
             }
             if (preview != null) {
-                if (live && !cut.manual()) RenderSystem.enableDepthTest();
+                if (live && !cut.throughSurface()) RenderSystem.enableDepthTest();
                 int color = preview.removal() ? 0xffff795b : 0xff57f4c5;
                 preview.meshes()
                         .forEach(

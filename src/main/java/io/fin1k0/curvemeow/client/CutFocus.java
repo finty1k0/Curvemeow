@@ -8,6 +8,7 @@ import io.fin1k0.curvemeow.item.ToolKind;
 import io.fin1k0.curvemeow.sync.Wire;
 
 import net.minecraft.client.Camera;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 
 import java.util.*;
@@ -43,6 +44,11 @@ final class CutFocus {
         return selected != nearest;
     }
 
+    boolean throughSurface() {
+        // A closed internal cavity has no visible exterior face to tint.
+        return manual() || options.size() == 1;
+    }
+
     void clear() {
         target = null;
         faces = List.of();
@@ -74,16 +80,25 @@ final class CutFocus {
     }
 
     private int pick(Camera camera) {
-        V eye = Cells.v(camera.getPosition());
-        double length = 12;
-        // A different foreground block or entity occludes this edit.
-        var hit = session.mc.hitResult;
-        if (hit != null
-                && hit.getType() != HitResult.Type.MISS
-                && !(hit instanceof BlockHitResult b
-                        && options.get(0).meshes().containsKey(b.getBlockPos())))
-            length = Math.min(length, eye.minus(Cells.v(hit.getLocation())).len());
-        return RegionPicker.nearest(parts, eye, editor.vec(camera.getLookVector()).mul(length));
+        Vec3 start = camera.getPosition();
+        V eye = Cells.v(start);
+        V ray = editor.vec(camera.getLookVector()).mul(12);
+        // Vanilla picking stops at the player's normal reach. Trace the entire edit ray
+        // from the same camera used for the overlay, including in third person.
+        var block =
+                session.mc.level.clip(
+                        new ClipContext(
+                                start,
+                                start.add(Cells.mc(ray)),
+                                ClipContext.Block.OUTLINE,
+                                ClipContext.Fluid.NONE,
+                                session.mc.player));
+        if (block.getType() != HitResult.Type.BLOCK
+                || !options.get(0).meshes().containsKey(block.getBlockPos())) return -1;
+        if (session.mc.hitResult instanceof EntityHitResult entity
+                && start.distanceToSqr(entity.getLocation())
+                        < start.distanceToSqr(block.getLocation())) return -1;
+        return RegionPicker.nearest(parts, eye, ray);
     }
 
     private Preview update(Camera camera) {
