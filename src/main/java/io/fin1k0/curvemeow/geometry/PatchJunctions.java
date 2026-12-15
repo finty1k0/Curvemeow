@@ -27,6 +27,7 @@ final class PatchJunctions {
 
     static void conform(List<Tri> walls) {
         if (walls.size() < 2) return;
+        GridClip.alignWalls(walls);
         int budget = 8000000;
         for (int pass = 0; pass < 128; pass++) {
             List<Piece> parts = new ArrayList<>(walls.size());
@@ -34,21 +35,26 @@ final class PatchJunctions {
             parts.sort(Comparator.comparingDouble(p -> p.lo.x()));
             Split[] splits = new Split[walls.size()];
             boolean changed = false;
-            for (int i = 0; i < parts.size(); i++) {
-                Piece a = parts.get(i);
-                if (splits[a.index] != null) continue;
-                for (int j = i + 1; j < parts.size(); j++) {
-                    Piece b = parts.get(j);
-                    if (b.lo.x() > a.hi.x()) break;
-                    if (splits[b.index] != null || !a.overlaps(b)) continue;
-                    if (--budget < 0) throw new Problem("geometry.limit");
-                    int shared = 0;
-                    for (V v : a.face.points()) if (vertex(b.face, v)) shared++;
-                    if (shared == 3) throw new Problem("geometry.manifold");
-                    if (shared == 2) continue;
-                    if (intersect(a, b, splits) || intersect(b, a, splits)) {
-                        changed = true;
-                        if (splits[a.index] != null) break;
+            // Conform existing junctions before producing any new samples. Otherwise
+            // intersecting diagonals can keep refining the very same line alternately.
+            for (int phase = 0; phase < 2 && !changed; phase++) {
+                for (int i = 0; i < parts.size(); i++) {
+                    Piece a = parts.get(i);
+                    if (splits[a.index] != null) continue;
+                    for (int j = i + 1; j < parts.size(); j++) {
+                        Piece b = parts.get(j);
+                        if (b.lo.x() > a.hi.x()) break;
+                        if (splits[b.index] != null || !a.overlaps(b)) continue;
+                        if (--budget < 0) throw new Problem("geometry.limit");
+                        int shared = 0;
+                        for (V v : a.face.points()) if (vertex(b.face, v)) shared++;
+                        if (shared == 3) throw new Problem("geometry.manifold");
+                        if (shared == 2) continue;
+                        if (intersect(a, b, splits, phase == 1)
+                                || intersect(b, a, splits, phase == 1)) {
+                            changed = true;
+                            if (splits[a.index] != null) break;
+                        }
                     }
                 }
             }
@@ -56,6 +62,7 @@ final class PatchJunctions {
                 Topology.intersections(walls);
                 return;
             }
+            synchronizeEdges(walls, splits);
             for (int i = 0; i < splits.length; i++)
                 if (splits[i] != null) {
                     split(walls, i, splits[i]);
@@ -65,16 +72,40 @@ final class PatchJunctions {
         throw new Problem("geometry.iterations");
     }
 
+    // A snapped intersection may be fractionally off the mathematical edge. Split
+    // every triangle of that edge together. Competing splits wait for the next pass.
+    private record Side(int index, Edge edge) {}
+
+    private static void synchronizeEdges(List<Tri> walls, Split[] splits) {
+        var incident = new HashMap<Edge, List<Side>>();
+        for (int i = 0; i < walls.size(); i++)
+            for (var e : Mesh.edges(walls.get(i)))
+                incident.computeIfAbsent(e.key(), k -> new ArrayList<>()).add(new Side(i, e));
+        var requested = splits.clone();
+        Arrays.fill(splits, null);
+        for (int i = 0; i < requested.length; i++) {
+            var cut = requested[i];
+            if (cut == null || cut.edge == null) continue;
+            var sides = incident.get(cut.edge.key());
+            if (sides.stream().anyMatch(s -> splits[s.index] != null)) continue;
+            for (var s : sides) splits[s.index] = new Split(cut.point, s.edge);
+        }
+        for (int i = 0; i < requested.length; i++)
+            if (splits[i] == null && requested[i] != null && requested[i].edge == null)
+                splits[i] = requested[i];
+    }
+
     private static boolean vertex(Tri t, V p) {
         return t.a().equals(p) || t.b().equals(p) || t.c().equals(p);
     }
 
-    private static boolean intersect(Piece a, Piece b, Split[] splits) {
+    private static boolean intersect(Piece a, Piece b, Split[] splits, boolean cross) {
         for (Edge e : Mesh.edges(a.face)) {
             if (!vertex(b.face, e.a()) && Surgery.on(b.face, e.a())) {
                 splits[b.index] = at(b.face, e.a());
                 return true;
             }
+            if (!cross) continue;
             V d = e.b().minus(e.a());
             double u = b.face.ray(e.a(), d);
             if (!(u > 1e-10 && u < 1 - 1e-10)) continue;
@@ -89,8 +120,21 @@ final class PatchJunctions {
     }
 
     private static Split at(Tri t, V hit) {
-        for (Edge e : Mesh.edges(t)) if (Surgery.between(e, hit)) return new Split(hit.snap(), e);
-        return new Split(hit.snap(), null);
+        V p = hit.snap();
+        Edge best = null;
+        double min = Double.POSITIVE_INFINITY;
+        for (Edge e : Mesh.edges(t)) {
+            V d = e.b().minus(e.a());
+            double u = p.minus(e.a()).dot(d) / d.sq();
+            if (u <= 0 || u >= 1) continue;
+            V projected = e.a().plus(d.mul(u));
+            double distance = p.minus(projected).sq();
+            if (distance < min && projected.snap().equals(p)) {
+                min = distance;
+                best = e;
+            }
+        }
+        return new Split(p, best);
     }
 
     private static void split(List<Tri> out, int index, Split split) {

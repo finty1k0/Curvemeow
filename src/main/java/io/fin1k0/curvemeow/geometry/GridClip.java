@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.geometry;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
+
 import java.math.*;
 import java.util.*;
 
@@ -47,6 +49,55 @@ final class GridClip {
             polygon = clip(polygon, axis, Point.integer(delta.get(axis) + 1), -1);
         }
         return polygon.stream().map(Point::snap).map(p -> p.minus(delta)).distinct().toList();
+    }
+
+    // For grid-aligned walls, cut polygons on all divider planes before choosing any
+    // diagonals. At a three-way crossing both planes then get the exact same vertex.
+    static void alignWalls(List<Tri> walls) {
+        List<Set<BigInteger>> planes = List.of(new TreeSet<>(), new TreeSet<>(), new TreeSet<>());
+        for (Tri t : walls) {
+            int i = 0;
+            while (i < 3 && (t.a().get(i) != t.b().get(i) || t.a().get(i) != t.c().get(i))) i++;
+            if (i == 3) return;
+            planes.get(i).add(Point.integer(t.a().get(i)));
+        }
+        if (planes.stream().filter(set -> !set.isEmpty()).count() < 2) return;
+        var result = new ArrayList<Tri>();
+        for (Tri t : walls) {
+            List<List<Point>> polygons = new ArrayList<>();
+            polygons.add(t.points().stream().map(Point::of).toList());
+            for (int i = 0; i < 3; i++) {
+                var lo = Point.integer(t.a().min(t.b()).min(t.c()).get(i));
+                var hi = Point.integer(t.a().max(t.b()).max(t.c()).get(i));
+                for (var plane : planes.get(i)) {
+                    if (lo.compareTo(plane) >= 0 || hi.compareTo(plane) <= 0) continue;
+                    for (int j = polygons.size() - 1; j >= 0; j--) {
+                        var polygon = polygons.get(j);
+                        boolean above = false, below = false;
+                        for (Point p : polygon) {
+                            int sign = p.distance(i, plane).signum();
+                            above |= sign > 0;
+                            below |= sign < 0;
+                        }
+                        if (!above || !below) continue;
+                        polygons.set(j, clip(polygon, i, plane, -1));
+                        polygons.add(clip(polygon, i, plane, 1));
+                    }
+                }
+            }
+            if (polygons.size() == 1) {
+                result.add(t);
+                continue;
+            }
+            for (var polygon : polygons) {
+                var pts = polygon.stream().map(Point::snap).distinct().toList();
+                for (int i = 2; i < pts.size(); i++)
+                    result.add(new Tri(pts.get(0), pts.get(i - 1), pts.get(i)));
+            }
+            if (result.size() > 8192) throw new Problem("geometry.faces");
+        }
+        walls.clear();
+        walls.addAll(result);
     }
 
     private static List<Point> clip(List<Point> polygon, int axis, BigInteger plane, int sign) {
