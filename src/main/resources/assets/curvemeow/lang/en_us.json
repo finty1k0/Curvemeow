@@ -279,5 +279,6 @@
   "curvemeow.tool.replace_hint": "Confirm to replace “%s”",
   "curvemeow.tool.hint": "Template name",
   "curvemeow.geometry.partition": "Could not close the solid along a block boundary.",
-  "curvemeow.geometry.partition_limit": "Grid split exceeds the block or triangle limit."
+  "curvemeow.geometry.partition_limit": "Grid split exceeds the block or triangle limit.",
+  "curvemeow.edit.empty_volume": "The selection contains no solid blocks."
 }

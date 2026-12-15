@@ -33,11 +33,20 @@ public record Body(List<Tri> triangles) {
         return triangles.stream().mapToDouble(Tri::signedVolume).sum();
     }
 
-    public Body edit(boolean add, List<Face> faces, V seed) {
-        check(seed);
+    /** The preview and the authoritative edit use the same region solver. */
+    public record Choice(Body result, Body region, V seed) {}
+
+    public List<Choice> choices(boolean add, List<Face> faces) {
         List<Tri> patch = Form.tessellate(faces, new ArrayList<>());
         for (Tri t : patch) for (V p : t.points()) check(p);
-        for (var choice : Surgery.solve(this, patch, add))
+        return Surgery.solve(this, patch, add).stream()
+                .map(r -> new Choice(r.result(), r.region(), r.seed()))
+                .toList();
+    }
+
+    public Body edit(boolean add, List<Face> faces, V seed) {
+        check(seed);
+        for (var choice : choices(add, faces))
             if (Surgery.inside(choice.region().triangles(), seed)) return choice.result();
         throw new Problem("history.seed");
     }
