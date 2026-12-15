@@ -25,6 +25,7 @@ final class Editor {
     static final Editor INSTANCE = new Editor();
     final EditSession session = new EditSession();
     final PreviewBuilder previews = new PreviewBuilder(session);
+    final CutFocus cut = new CutFocus(this);
 
     void say(String message) {
         if (session.mc.player != null)

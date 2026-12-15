@@ -30,7 +30,8 @@ final class ToolActions {
             }
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
             case ERASE -> erase(shift);
-            case CUT, ADD -> region(tool == ToolKind.CUT ? Draft.Mode.CUT : Draft.Mode.ADD, shift);
+            case CUT -> editor.cut.use(shift);
+            case ADD -> region(Draft.Mode.ADD, shift);
             case RESTORE -> {
                 var pos = aimed();
                 if (Cells.get(session.mc.level, pos) == null) throw new Problem("tool.original");

@@ -40,19 +40,30 @@ public final class EditorOverlay {
         if (session.target == null) return;
         var kind = ToolKind.of(session.mc.player.getMainHandItem());
         var draft = session.draft;
-        var mode = modeName(draft.mode);
+        var cut = Editor.INSTANCE.cut;
+        var preview = session.preview != null ? session.preview : cut.shown();
+        var mode =
+                modeName(
+                        kind == ToolKind.CUT
+                                ? io.fin1k0.curvemeow.editor.Draft.Mode.CUT
+                                : draft.mode);
         lines.add(
                 session.target.toShortString()
                         + "    "
                         + tr("panel.grid", draft.grid)
                         + "    "
                         + (draft.multi() ? tr("hud.multi", mode) : mode));
-        if (session.preview != null) {
-            lines.add(session.preview.label().getString());
-            lines.add(
-                    (kind == ToolKind.CUT || kind == ToolKind.ADD) && !draft.faces.isEmpty()
-                            ? tr("tool.confirm")
-                            : tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
+        if (preview != null) {
+            lines.add(preview.label().getString());
+            if (kind == ToolKind.CUT && preview.removal())
+                lines.add(tr(cut.manual() ? "tool.manual_cut" : "tool.live_cut"));
+            else
+                lines.add(
+                        kind == ToolKind.ADD && !draft.faces.isEmpty()
+                                ? tr("tool.confirm")
+                                : tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
+        } else if (kind == ToolKind.CUT && (!draft.faces.isEmpty() || draft.active != null)) {
+            lines.add(tr("tool.aim_cut"));
         } else {
             if (kind == ToolKind.TRIANGLE || kind == ToolKind.QUAD) {
                 int corners =
@@ -104,6 +115,9 @@ public final class EditorOverlay {
     public static void render(RenderLevelStageEvent e) {
         if (!session.enabled
                 || e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        var cut = Editor.INSTANCE.cut;
+        var preview = cut.render(e.getCamera());
+        boolean live = preview != null && preview == cut.shown();
         var base = session.target;
         if (base == null) return;
         V eye = Cells.v(e.getCamera().getPosition()), offset = Cells.v(base).minus(eye);
@@ -127,10 +141,10 @@ public final class EditorOverlay {
                         line(pose, out, start, start.plus(axis), 0x997adbf5);
                     }
             }
-            if (session.preview != null) {
-                int color = session.preview.removal() ? 0xffff795b : 0xff57f4c5;
-                session.preview
-                        .meshes()
+            if (preview != null) {
+                if (live && !cut.manual()) RenderSystem.enableDepthTest();
+                int color = preview.removal() ? 0xffff795b : 0xff57f4c5;
+                preview.meshes()
                         .forEach(
                                 (p, m) -> {
                                     V origin = Cells.v(p).minus(eye);
@@ -138,8 +152,8 @@ public final class EditorOverlay {
                                         line(
                                                 pose,
                                                 out,
-                                                origin.plus(edge.a()),
-                                                origin.plus(edge.b()),
+                                                origin.plus(edge.a()).mul(live ? .9998 : 1),
+                                                origin.plus(edge.b()).mul(live ? .9998 : 1),
                                                 color);
                                 });
             } else {
@@ -162,11 +176,14 @@ public final class EditorOverlay {
                     mark(offset.plus(session.draft.cursor), pose, out, 0xffff6347);
             }
             draw(out);
-            if (session.preview != null) {
+            if (preview != null) {
                 out.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-                int fill = session.preview.removal() ? 0x32ff694b : 0x3232edcf;
-                session.preview
-                        .meshes()
+                if (live) {
+                    RenderSystem.enablePolygonOffset();
+                    RenderSystem.polygonOffset(-1f, -4f);
+                }
+                int fill = live ? 0x90ff472b : preview.removal() ? 0x32ff694b : 0x3232edcf;
+                preview.meshes()
                         .forEach(
                                 (p, m) -> {
                                     V origin = Cells.v(p).minus(eye);
@@ -177,6 +194,10 @@ public final class EditorOverlay {
                 draw(out);
             }
         } finally {
+            if (live) {
+                RenderSystem.polygonOffset(0, 0);
+                RenderSystem.disablePolygonOffset();
+            }
             RenderSystem.enableCull();
             RenderSystem.depthMask(true);
             RenderSystem.enableDepthTest();

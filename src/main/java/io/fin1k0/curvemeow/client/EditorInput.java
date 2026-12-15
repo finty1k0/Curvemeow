@@ -13,6 +13,12 @@ public final class EditorInput {
             editor.attempt(() -> editor.send(true));
             return true;
         }
+        if (editor.cut.held()
+                && (session.draft.active != null || !session.draft.faces.isEmpty())
+                && (key == GLFW_KEY_TAB || key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER)) {
+            if (action == GLFW_PRESS) editor.attempt(() -> editor.cut.use(key == GLFW_KEY_TAB));
+            return true;
+        }
         Runnable fn =
                 switch (key) {
                     case GLFW_KEY_ESCAPE ->
