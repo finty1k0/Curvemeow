@@ -29,16 +29,7 @@ final class VolumeEdits {
         BlockState fill = null;
         for (var t : targets) {
             var p = t.pos();
-            var snap = BatchEdits.read(player, p);
-            if (!snap.stamp().equals(t))
-                return new Wire.Reply(
-                        request.id(),
-                        request.dimension(),
-                        Messages.text("error.conflict", p.toShortString()),
-                        Wire.Status.CONFLICT,
-                        null,
-                        0,
-                        List.of());
+            var snap = BatchEdits.expected(player, t);
             if (snap.state().group() != null) throw new Problem("edit.volume_group");
             if (fill == null && !snap.state().block().isAir()) fill = snap.state().block();
             before.put(p, snap);

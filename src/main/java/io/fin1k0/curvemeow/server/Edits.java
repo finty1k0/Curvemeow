@@ -4,9 +4,6 @@ import static io.fin1k0.curvemeow.forge.WorldQueries.*;
 import static io.fin1k0.curvemeow.sync.Wire.*;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
-import io.fin1k0.curvemeow.forge.CellVersion;
-import io.fin1k0.curvemeow.forge.Cells;
-import io.fin1k0.curvemeow.forge.Materials;
 import io.fin1k0.curvemeow.forge.Messages;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.item.TemplateData;
@@ -20,33 +17,11 @@ import net.minecraft.world.level.*;
 import java.util.*;
 
 public final class Edits {
-    private static final Map<ServerPlayer, UndoHistory> history = new WeakHashMap<>();
+    private static final Map<ServerPlayer, BatchEdits> history = new WeakHashMap<>();
     private static final Map<ServerPlayer, Map<UUID, Reply>> seen = new WeakHashMap<>();
-
-    private static final class VersionConflict extends RuntimeException {
-        final BlockPos pos;
-
-        VersionConflict(BlockPos pos) {
-            this.pos = pos;
-        }
-    }
 
     private static void check(boolean ok, String message, Object... args) {
         if (!ok) throw new Problem(message, args);
-    }
-
-    private static void verify(ServerPlayer player, CellVersion t) {
-        ServerLevel l = player.serverLevel();
-        BlockPos p = t.pos();
-        check(
-                l.hasChunkAt(p) && l.isInWorldBounds(p) && l.getWorldBorder().isWithinBounds(p),
-                "edit.bounds");
-        if (t.epoch() == 0 || !CellVersion.at(l, p).equals(t)) throw new VersionConflict(p);
-        check(Materials.allowed(l.getBlockState(p).getBlock()), "edit.material", p.toShortString());
-        check(
-                l.mayInteract(player, p)
-                        && player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) < 144,
-                "edit.access");
     }
 
     public static void handle(ServerPlayer player, Request r) {
@@ -70,15 +45,23 @@ public final class Edits {
             if (r.action() == Action.VOLUME_CUT
                     || r.action() == Action.VOLUME_ADD
                     || r.action() == Action.VOLUME_UNDO) return VolumeEdits.execute(player, r);
-            UndoHistory undo = history.computeIfAbsent(player, k -> new UndoHistory());
-            boolean back = r.action() == Action.UNDO;
+            BatchEdits edits = history.computeIfAbsent(player, k -> new BatchEdits(32));
             if (r.action() == Action.UNKNOWN) throw new Problem("edit.unknown");
-            var last = back ? undo.latest(l) : null;
-            List<CellVersion> versions = back ? last.versions() : r.targets();
-            Set<BlockPos> expected = new HashSet<>();
-            for (CellVersion t : versions) {
-                verify(player, t);
-                check(expected.add(t.pos()), "edit.duplicate");
+            if (r.action() == Action.UNDO) {
+                edits.undo(player);
+                return new Reply(
+                        r.id(), dim(l), Messages.text("reply.undo"), Status.OK, null, 0, List.of());
+            }
+            var before = new LinkedHashMap<BlockPos, BatchEdits.Snapshot>();
+            var versions = r.targets();
+            check(!versions.isEmpty(), "edit.targets");
+            for (var t : versions) {
+                var snap = BatchEdits.expected(player, t);
+                check(!snap.state().block().isAir(), "edit.material", t.pos().toShortString());
+                check(
+                        r.action() == Action.SAVE_TEMPLATE || snap.state().group() == null,
+                        "edit.volume_group");
+                check(before.put(t.pos(), snap) == null, "edit.duplicate");
             }
             Map<BlockPos, Design> changes;
             if (r.action() == Action.SAVE_TEMPLATE || r.action() == Action.APPLY_TEMPLATE) {
@@ -103,42 +86,27 @@ public final class Edits {
                             List.of());
                 }
                 changes = Map.of(pos, TemplateData.read(stack).apply(current));
-            } else changes = back ? last.previous() : EditOperations.resolve(l, r);
-            check(changes.keySet().equals(expected), "edit.changed");
-            Map<BlockPos, Design> previous = new LinkedHashMap<>();
-            Map<BlockPos, Cells.Cell> ready = new LinkedHashMap<>();
-            int bytes = 0;
-            for (var entry : changes.entrySet()) {
-                BlockPos p = entry.getKey();
-                Design d = entry.getValue();
-                bytes += Mpd.template(d, !d.history().isEmpty()).length();
-                check(bytes <= 8 << 20, "edit.limit");
-                check(!BatchEdits.blocked(l, p, d), "edit.overlap");
-                var old = Cells.of(l).at(p);
-                previous.put(p, old == null ? Design.CUBE : old.design());
-                ready.put(
-                        p,
-                        d.equals(Design.CUBE)
-                                ? null
-                                : new Cells.Cell(
-                                        l.getBlockState(p).getBlock(),
-                                        d,
-                                        Cells.of(l).revision(p) + 1));
-            }
-            WorldSync.publish(l, ready);
-            undo.committed(l, back, versions, previous);
+            } else changes = EditOperations.resolve(l, r);
+            check(changes.keySet().equals(before.keySet()), "edit.changed");
+            var after = new LinkedHashMap<BlockPos, BatchEdits.State>();
+            changes.forEach(
+                    (p, d) ->
+                            after.put(
+                                    p,
+                                    new BatchEdits.State(before.get(p).state().block(), d, null)));
+            int count =
+                    edits.commit(
+                            player, new BatchEdits.Plan(dim(l), player.getUUID(), before, after));
             reply =
                     new Reply(
                             r.id(),
                             dim(l),
-                            back
-                                    ? Messages.text("reply.undo")
-                                    : Messages.text("reply.commit", ready.size()),
+                            Messages.text("reply.commit", count),
                             Status.OK,
                             null,
                             0,
                             List.of());
-        } catch (VersionConflict e) {
+        } catch (BatchEdits.Conflict e) {
             reply =
                     new Reply(
                             r.id(),

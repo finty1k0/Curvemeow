@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.server;
 
 import static io.fin1k0.curvemeow.forge.WorldQueries.*;
 
+import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.forge.*;
 import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.templates.*;
@@ -52,9 +53,51 @@ public final class BatchEdits {
         }
     }
 
-    private record History(Plan reverse, Map<BlockPos, Snapshot> original) {}
+    /** Binding returned from the verified post-write snapshot, including an empty former group. */
+    public record Result(int count, UUID group, List<CellVersion> members) {}
+
+    private record History(Plan reverse, Map<BlockPos, Snapshot> original, UUID group) {
+        Result result() {
+            List<CellVersion> members =
+                    group == null
+                            ? List.of()
+                            : reverse.before.values().stream()
+                                    .filter(
+                                            s ->
+                                                    s.state.group != null
+                                                            && group.equals(s.state.group.id()))
+                                    .map(Snapshot::stamp)
+                                    .sorted(Comparator.comparing(CellVersion::pos))
+                                    .toList();
+            return new Result(reverse.after.size(), group, members);
+        }
+    }
+
+    static final class Conflict extends IllegalArgumentException {
+        final BlockPos pos;
+
+        Conflict(BlockPos p) {
+            super("World changed at " + p.toShortString() + ". Refresh preview");
+            pos = p;
+        }
+    }
 
     private final Deque<History> history = new ArrayDeque<>();
+    private final int capacity;
+
+    public BatchEdits() {
+        this(8);
+    }
+
+    BatchEdits(int capacity) {
+        this.capacity = capacity;
+    }
+
+    static Snapshot expected(ServerPlayer player, CellVersion target) {
+        Snapshot actual = read(player, target.pos());
+        if (!actual.stamp.equals(target)) throw new Conflict(target.pos());
+        return actual;
+    }
 
     private static void require(boolean ok, String message) {
         if (!ok) throw new IllegalArgumentException(message);
@@ -65,15 +108,15 @@ public final class BatchEdits {
         require(
                 l.getServer().isSameThread() && player.isCreative() && player.isAlive(),
                 "Creative server thread required");
-        require(
-                l.isInWorldBounds(p) && l.hasChunkAt(p) && l.getWorldBorder().isWithinBounds(p),
-                "Unloaded or out of bounds");
-        require(
-                player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) < 144
-                        && l.mayInteract(player, p),
-                "Restricted or beyond 12 blocks");
+        if (!l.isInWorldBounds(p) || !l.hasChunkAt(p) || !l.getWorldBorder().isWithinBounds(p))
+            throw new Problem("edit.bounds");
+        if (player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) >= 144
+                || !l.mayInteract(player, p)) throw new Problem("edit.access");
+        var block = l.getBlockState(p);
+        if (!block.is(Blocks.AIR) && !Materials.allowed(block.getBlock()))
+            throw new Problem("edit.material", p.toShortString());
         CellVersion version = CellVersion.at(l, p);
-        require(version.epoch() != 0, "Chunk is not ready");
+        if (version.epoch() == 0) throw new Problem("edit.bounds");
         var group = Cells.of(l).group(p);
         var stored = WorldStorage.store(l).region(WorldStorage.region(l, p)).get(Coordinates.v(p));
         require(
@@ -125,7 +168,7 @@ public final class BatchEdits {
         return text.length();
     }
 
-    static boolean blocked(ServerLevel l, BlockPos p, Design design) {
+    private static boolean blocked(ServerLevel l, BlockPos p, Design design) {
         var hull = HullCache.hull(design.shape().mesh());
         for (var e :
                 l.getEntities(
@@ -147,9 +190,7 @@ public final class BatchEdits {
         int cost = 0;
         for (var e : plan.before.entrySet()) {
             BlockPos p = e.getKey();
-            require(
-                    read(player, p).equals(e.getValue()),
-                    "World changed at " + p.toShortString() + ". Refresh preview");
+            if (!read(player, p).equals(e.getValue())) throw new Conflict(p);
             State old = e.getValue().state, target = plan.after.get(p);
             if (target == null) continue;
             require(
@@ -159,16 +200,16 @@ public final class BatchEdits {
                             || old.group != null
                             || target.group != null,
                     "Occupied by another material");
-            if (!target.block.isAir())
-                require(!blocked(l, p, target.design), "Entity overlap at " + p.toShortString());
+            if (!target.block.isAir() && blocked(l, p, target.design))
+                throw new Problem("edit.overlap");
             cost += bytes(old.design) + bytes(target.design);
-            require(cost <= 8 << 20, "Batch exceeds 8 MiB");
+            if (cost > 8 << 20) throw new Problem("edit.limit");
         }
         groups(l, plan);
     }
 
     // Preflight the entire read set, including unchanged cells, before any world mutation.
-    private static History apply(ServerPlayer player, Plan plan) {
+    private static History apply(ServerPlayer player, Plan plan, UUID group) {
         require(!plan.after.isEmpty(), "Nothing to change");
         validate(player, plan);
         ServerLevel level = player.serverLevel();
@@ -186,7 +227,7 @@ public final class BatchEdits {
                         expected.put(p, now);
                     });
             return new History(
-                    new Plan(plan.dimension, plan.actor, expected, restore), plan.before);
+                    new Plan(plan.dimension, plan.actor, expected, restore), plan.before, group);
         } catch (RuntimeException failure) {
             try {
                 publish(level, restore);
@@ -198,21 +239,32 @@ public final class BatchEdits {
     }
 
     public int commit(ServerPlayer player, Plan plan) {
-        history.push(apply(player, plan));
-        if (history.size() > 8) history.removeLast();
-        return plan.after.size();
+        return commitTracked(player, plan, null).count();
+    }
+
+    public Result commitTracked(ServerPlayer player, Plan plan, UUID group) {
+        History entry = apply(player, plan, group);
+        history.push(entry);
+        if (history.size() > capacity) history.removeLast();
+        return entry.result();
     }
 
     int undoSelection(ServerPlayer player, Set<BlockPos> positions) {
         if (history.isEmpty() || !history.peek().reverse.before.keySet().equals(positions))
-            throw new io.fin1k0.curvemeow.diagnostic.Problem("edit.volume_undo");
+            throw new Problem("edit.volume_undo");
         return undo(player);
     }
 
     public int undo(ServerPlayer player) {
-        require(!history.isEmpty(), "No world commit in this session");
+        return undoTracked(player).count();
+    }
+
+    public Result undoTracked(ServerPlayer player) {
+        if (history.isEmpty()
+                || !history.peek().reverse.dimension.equals(dim(player.serverLevel())))
+            throw new Problem("edit.undo");
         var last = history.peek();
-        var restored = apply(player, last.reverse);
+        var restored = apply(player, last.reverse, last.group);
         history.pop();
         // Link only exact predecessor versions. External edits must still invalidate undo.
         var rebased = new ArrayDeque<History>();
@@ -226,11 +278,12 @@ public final class BatchEdits {
             rebased.add(
                     new History(
                             new Plan(earlier.dimension, earlier.actor, expected, earlier.after),
-                            h.original));
+                            h.original,
+                            h.group));
         }
         history.clear();
         history.addAll(rebased);
-        return last.reverse.after.size();
+        return restored.result();
     }
 
     private static void publish(ServerLevel level, Map<BlockPos, State> next) {
