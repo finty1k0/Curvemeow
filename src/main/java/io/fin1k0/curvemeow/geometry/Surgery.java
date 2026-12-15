@@ -20,19 +20,6 @@ public final class Surgery {
             var solid = new Mesh(kept, true, 0);
             var region = new Mesh(choice.region.triangles(), true, 0);
             if (add && region.volume() + base.mesh().volume() > 1.00000001) continue;
-            if (choice.cover.isEmpty()) {
-                choices.add(
-                        new Choice(
-                                new Form(
-                                        solid,
-                                        base.parts().stream()
-                                                .filter(p -> kept.containsAll(p.triangles()))
-                                                .toList()),
-                                region,
-                                choice.seed,
-                                false));
-                continue;
-            }
             var cover = choice.cover;
             var parts = new ArrayList<Form.Part>();
             for (Form f : List.of(base, patch))
@@ -70,13 +57,21 @@ public final class Surgery {
             for (Edge e : edges(t)) {
                 if (!surface.computeIfAbsent(e.a(), p -> onSurface(base, p))
                         || !surface.computeIfAbsent(e.b(), p -> onSurface(base, p))) continue;
-                if (onSurface(base, e.a().plus(e.b()).mul(.5))) seams.add(e.key());
+                seams.add(e.key());
             }
+        var rim = new LinkedHashSet<Edge>();
         for (Edge e : seams) {
+            if (!onSurface(base, e.a().plus(e.b()).mul(.5))) continue;
             insert(skin, e.a());
             insert(skin, e.b());
+            rim.add(e);
         }
-        for (Edge e : seams) trace(skin, cap, e);
+        Map<V, Set<V>> neighbors = new HashMap<>();
+        for (Tri t : skin)
+            for (Edge e : edges(t))
+                neighbors.computeIfAbsent(e.a(), k -> new LinkedHashSet<>()).add(e.b());
+        for (Edge e : seams) if (followSkin(neighbors, cap, e)) rim.remove(e);
+        for (Edge e : rim) trace(skin, cap, e);
         return Regions.find(base, skin, cap, add);
     }
 
@@ -117,7 +112,7 @@ public final class Surgery {
         return triangles.stream().map(Tri::flip).toList();
     }
 
-    static boolean between(Edge e, V p) {
+    private static boolean between(Edge e, V p) {
         V d = e.b().minus(e.a()), v = p.minus(e.a());
         return v.cross(d).sq() < EPS * EPS * d.sq() && v.dot(d) >= 0 && v.dot(d) <= d.sq();
     }
@@ -153,6 +148,33 @@ public final class Surgery {
                 }
         }
         if (before == ts.size()) throw new Problem("geometry.shared");
+    }
+
+    // A previous cut and integer grid split may both round the same seam. Prefer
+    // a complete edge chain on that skin over recutting microscopic slivers.
+    private static boolean followSkin(Map<V, Set<V>> neighbors, List<Tri> cap, Edge segment) {
+        V a = segment.a(), b = segment.b(), d = b.minus(a);
+        var previous = new HashMap<V, V>();
+        var queue = new ArrayDeque<V>();
+        previous.put(a, a);
+        queue.add(a);
+        while (!queue.isEmpty()) {
+            V from = queue.remove();
+            for (V p : neighbors.getOrDefault(from, Set.of())) {
+                if (previous.containsKey(p) || p.minus(from).dot(d) <= 0) continue;
+                V v = p.minus(a);
+                if (v.dot(d) > d.sq() || v.cross(d).sq() > 2.25 * d.sq() / (V.S * (double) V.S))
+                    continue;
+                previous.put(p, from);
+                if (p.equals(b)) {
+                    for (V end = b; !previous.get(end).equals(a); end = previous.get(end))
+                        split(cap, new Edge(a, end), previous.get(end));
+                    return true;
+                }
+                queue.add(p);
+            }
+        }
+        return false;
     }
 
     // Follow a rim segment through the old triangulation. Both sides receive the same snapped

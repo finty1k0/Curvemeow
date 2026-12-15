@@ -80,8 +80,15 @@ final class Topology {
         return false;
     }
 
+    private static boolean incident(Mesh.Edge edge, V p) {
+        return edge.a().equals(p) || edge.b().equals(p);
+    }
+
     private static boolean pierces(Tri a, Tri b) {
         for (var e : Mesh.edges(a)) {
+            // An incident segment already meets the plane at its exact endpoint.
+            // Nearly parallel rays can round that hit into the open interval.
+            if (incident(e, b.a()) || incident(e, b.b()) || incident(e, b.c())) continue;
             double t = b.ray(e.a(), e.b().minus(e.a()));
             if (t > 1e-9 && t < 1 - 1e-9) return true;
         }

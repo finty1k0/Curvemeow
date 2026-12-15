@@ -82,9 +82,12 @@ final class GridClip {
                         if (!above || !below) continue;
                         polygons.set(j, clip(polygon, i, plane, -1));
                         polygons.add(clip(polygon, i, plane, 1));
+                        if (polygons.size() + result.size() > 8192)
+                            throw new Problem("geometry.faces");
                     }
                 }
             }
+            if (result.size() >= 8192) throw new Problem("geometry.faces");
             if (polygons.size() == 1) {
                 result.add(t);
                 continue;
