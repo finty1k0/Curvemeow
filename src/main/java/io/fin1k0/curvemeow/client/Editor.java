@@ -56,8 +56,10 @@ final class Editor {
                 && hit.getType() == HitResult.Type.BLOCK) {
             BlockPos p = hit.getBlockPos();
             if (Cells.allowed(session.mc.level.getBlockState(p).getBlock())) session.hover = p;
-            if (session.draft.locked() || session.draft.node >= 0 || session.draft.active != null)
-                return;
+            if (session.firstCorner != null
+                    || session.draft.locked()
+                    || session.draft.node >= 0
+                    || session.draft.active != null) return;
             if (session.hover != null
                     && (session.target == null
                             || session.draft.multi()

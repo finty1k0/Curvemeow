@@ -22,6 +22,8 @@ final class ToolActions {
 
     static void use(ToolKind tool, boolean shift) {
         if (session.pending != null) throw new Problem("hud.wait");
+        if (session.firstCorner != null && tool != ToolKind.SELECT)
+            throw new Problem("hud.first_corner");
         switch (tool) {
             case SELECT -> select(shift);
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
@@ -74,33 +76,45 @@ final class ToolActions {
         return pos;
     }
 
-    private static void select(boolean opposite) {
-        var pos = hit();
-        if (opposite && session.target != null && pos != null) {
-            if (session.hasWork()) throw new Problem("tool.unfinished");
-            var first = session.volume == null ? session.target : session.volume.first;
-            var second = aimed();
-            var box = io.fin1k0.curvemeow.forge.Selection.between(first, second);
-            for (var p : box.positions())
-                if (session.mc.player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5)
-                        >= 144) throw new Problem("edit.access");
-            var next = new VolumeDraft(first, second, session.mc.level);
-            next.load(session.mc.level);
-            session.selectVolume(next);
-            editor.say(tr("tool.volume", box.min().toShortString(), box.max().toShortString()));
+    private static void select(boolean resize) {
+        if (session.firstCorner != null) {
+            finishBox(session.firstCorner, aimed());
             return;
         }
-        if (session.volume != null && pos != null && session.volume.box.contains(pos)) pos = null;
-        if (session.target != null && (pos == null || session.target.equals(pos))) {
-            session.stop();
-            editor.say(tr("tool.exited"));
-            return;
+        var pos = hit();
+        if (session.target != null) {
+            if (resize && pos != null) {
+                if (session.hasWork()) throw new Problem("tool.unfinished");
+                finishBox(session.volume == null ? session.target : session.volume.first, aimed());
+                return;
+            }
+            if (pos == null
+                    || session.target.equals(pos)
+                    || session.volume != null && session.volume.box.contains(pos)) {
+                session.stop();
+                editor.say(tr("tool.exited"));
+                return;
+            }
         }
         if (session.hasWork()) throw new Problem("tool.unfinished");
-        pos = aimed();
-        session.reset();
-        session.select(pos);
-        editor.say(tr("tool.selected", pos.toShortString()));
+        session.beginBox(aimed());
+    }
+
+    private static void finishBox(BlockPos first, BlockPos second) {
+        if (first.equals(second)) {
+            session.reset();
+            session.select(first);
+            editor.say(tr("tool.selected", first.toShortString()));
+            return;
+        }
+        var box = io.fin1k0.curvemeow.forge.Selection.between(first, second);
+        for (var p : box.positions())
+            if (session.mc.player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) >= 144)
+                throw new Problem("edit.access");
+        var next = new VolumeDraft(first, second, session.mc.level);
+        next.load(session.mc.level);
+        session.selectVolume(next);
+        editor.say(tr("tool.volume", box.min().toShortString(), box.max().toShortString()));
     }
 
     private static void draw(int corners) {

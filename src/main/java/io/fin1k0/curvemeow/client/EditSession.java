@@ -19,6 +19,8 @@ final class EditSession {
     final Minecraft mc = Minecraft.getInstance();
     boolean enabled, pinned, saving;
     BlockPos target, hover;
+    // A first corner is not yet an editable target.
+    BlockPos firstCorner;
     Wire.Target original;
     List<Surgery.Choice> choices = List.of();
     int selected = -1;
@@ -32,6 +34,7 @@ final class EditSession {
         draft.clear();
         volume = null;
         draft.extent = V.ONE;
+        firstCorner = null;
         target = null;
         pinned = false;
         original = null;
@@ -97,7 +100,16 @@ final class EditSession {
                 || !draft.faces.isEmpty();
     }
 
+    void beginBox(BlockPos pos) {
+        reset();
+        enabled = true;
+        editingLevel = mc.level;
+        firstCorner = pos.immutable();
+        hover = firstCorner;
+    }
+
     void select(BlockPos pos) {
+        firstCorner = null;
         enabled = true;
         editingLevel = mc.level;
         draft.grid = ClientConfig.GRID_RESOLUTION.get();

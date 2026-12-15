@@ -221,8 +221,8 @@
   "key.categories.curvemeow": "CurveMeow",
   "itemGroup.curvemeow": "CurveMeow",
   "item.curvemeow.select": "方块选择器",
-  "item.curvemeow.select.use": "右键选择方块，Shift + 右键对角方块框选范围。",
-  "item.curvemeow.select.extra": "右键选区退出。手持选择器可用快捷键调整网格。",
+  "item.curvemeow.select.use": "依次右键两个对角方块，选中整个范围。",
+  "item.curvemeow.select.extra": "连续右键同一方块两次选单格，右键选区内退出。",
   "item.curvemeow.triangle": "三角面笔",
   "item.curvemeow.triangle.use": "右键选 3 个角，再右键确认面。",
   "item.curvemeow.triangle.extra": "C 切换平曲，N 选择插值点。",
@@ -290,6 +290,8 @@
   "curvemeow.preview.volume": "%s · 影响 %s 格 · 体积 %s 格³",
   "curvemeow.tool.volume": "整体编辑 %s 至 %s",
   "curvemeow.hud.volume": "选区 %s × %s × %s   共 %s 格",
-  "curvemeow.hud.first_corner": "Shift + 右键选择对角方块，开始整体编辑",
-  "curvemeow.hud.second_corner": "右键选区内退出    Shift + 右键调整对角"
+  "curvemeow.hud.first_corner": "用方块选择器右键对角方块。",
+  "curvemeow.hud.second_corner": "右键选区内退出    Shift + 右键调整对角",
+  "curvemeow.hud.corner_position": "第一角点   %s",
+  "curvemeow.hud.single_corner": "再点同一方块选单格    Esc 取消"
 }

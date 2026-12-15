@@ -221,8 +221,8 @@
   "key.categories.curvemeow": "CurveMeow",
   "itemGroup.curvemeow": "CurveMeow",
   "item.curvemeow.select": "Block Selector",
-  "item.curvemeow.select.use": "Right-click a block. Shift + right-click the opposite corner to select a box.",
-  "item.curvemeow.select.extra": "Right-click the selection to exit. Grid keys work while holding this tool.",
+  "item.curvemeow.select.use": "Right-click two opposite corners to select a box.",
+  "item.curvemeow.select.extra": "Click the same block twice for one block. Right-click inside to exit.",
   "item.curvemeow.triangle": "Triangle Pen",
   "item.curvemeow.triangle.use": "Pick 3 corners. Right-click to finish.",
   "item.curvemeow.triangle.extra": "C for curves, N to select a node.",
@@ -290,6 +290,8 @@
   "curvemeow.preview.volume": "%s · %s affected blocks · %s blocks³",
   "curvemeow.tool.volume": "Editing %s to %s",
   "curvemeow.hud.volume": "Selection %s × %s × %s   %s blocks",
-  "curvemeow.hud.first_corner": "Shift + right-click the opposite corner to edit a box",
-  "curvemeow.hud.second_corner": "Right-click inside to exit   Shift + right-click to resize"
+  "curvemeow.hud.first_corner": "Use the selector to right-click the opposite corner.",
+  "curvemeow.hud.second_corner": "Right-click inside to exit   Shift + right-click to resize",
+  "curvemeow.hud.corner_position": "First corner   %s",
+  "curvemeow.hud.single_corner": "Click the same block for one block   Esc to cancel"
 }

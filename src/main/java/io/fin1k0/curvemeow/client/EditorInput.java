@@ -10,6 +10,11 @@ public final class EditorInput {
 
     private static boolean key(int key, int action, int mods) {
         if (!session.enabled || session.mc.screen != null || action == GLFW_RELEASE) return false;
+        if (session.firstCorner != null) {
+            if (key != GLFW_KEY_ESCAPE) return false;
+            session.stop();
+            return true;
+        }
         boolean shift = (mods & GLFW_MOD_SHIFT) != 0;
         if (key == GLFW_KEY_Z && (mods & GLFW_MOD_CONTROL) != 0) {
             if (action == GLFW_PRESS) editor.attempt(editor::undo);
