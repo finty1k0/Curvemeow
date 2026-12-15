@@ -20,10 +20,10 @@ public final class EditorInput {
             if (action == GLFW_PRESS) editor.attempt(editor::undo);
             return true;
         }
-        if (editor.cut.held()
+        if (editor.focus.held()
                 && (session.draft.active != null || !session.draft.faces.isEmpty())
                 && (key == GLFW_KEY_TAB || key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER)) {
-            if (action == GLFW_PRESS) editor.attempt(() -> editor.cut.use(key == GLFW_KEY_TAB));
+            if (action == GLFW_PRESS) editor.attempt(() -> editor.focus.use(key == GLFW_KEY_TAB));
             return true;
         }
         Runnable fn =

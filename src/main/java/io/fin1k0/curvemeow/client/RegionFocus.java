@@ -13,12 +13,12 @@ import net.minecraft.world.phys.*;
 
 import java.util.*;
 
-/** Chisel hover is transient. Only a proposal actually drawn under the crosshair may be sent. */
-final class CutFocus {
+/** Tool hover is transient. Only a proposal actually drawn under the crosshair may be sent. */
+final class RegionFocus {
     private final Editor editor;
     private final EditSession session;
     private List<Face> faces = List.of();
-    private boolean across;
+    private boolean across, adding;
     private Wire.Target target;
     private List<Preview> options = List.of();
     private final List<RegionPicker.Part> parts = new ArrayList<>();
@@ -26,14 +26,18 @@ final class CutFocus {
     private RuntimeException error;
     private Preview shown;
 
-    CutFocus(Editor editor) {
+    RegionFocus(Editor editor) {
         this.editor = editor;
         this.session = editor.session;
     }
 
+    private ToolKind tool() {
+        return session.mc.player == null ? null : ToolKind.of(session.mc.player.getMainHandItem());
+    }
+
     boolean held() {
-        return session.mc.player != null
-                && ToolKind.of(session.mc.player.getMainHandItem()) == ToolKind.CUT;
+        var tool = tool();
+        return tool == ToolKind.CUT || tool == ToolKind.ADD;
     }
 
     Preview shown() {
@@ -46,7 +50,7 @@ final class CutFocus {
 
     boolean throughSurface() {
         // A closed internal cavity has no visible exterior face to tint.
-        return manual() || options.size() == 1;
+        return manual() || !adding && options.size() == 1;
     }
 
     void clear() {
@@ -59,17 +63,21 @@ final class CutFocus {
         shown = null;
     }
 
-    private void prepare() {
+    private void prepare(boolean add) {
         var draft = session.draft;
         var next = new ArrayList<>(draft.faces);
         if (draft.active != null) next.add(draft.active);
-        if (target == session.original && across == draft.multi() && faces.equals(next)) return;
+        if (adding == add
+                && target == session.original
+                && across == draft.multi()
+                && faces.equals(next)) return;
         clear();
+        adding = add;
         target = session.original;
         faces = List.copyOf(next);
         across = draft.multi();
         try {
-            options = editor.previews.cuts(faces);
+            options = editor.previews.regions(faces, add);
             for (int i = 0; i < options.size(); i++)
                 for (var item : options.get(i).meshes().entrySet())
                     parts.add(new RegionPicker.Part(i, Cells.v(item.getKey()), item.getValue()));
@@ -93,14 +101,23 @@ final class CutFocus {
                                 ClipContext.Block.OUTLINE,
                                 ClipContext.Fluid.NONE,
                                 session.mc.player));
-        if (block.getType() != HitResult.Type.BLOCK
-                || (session.volume != null
-                        ? !session.volume.box.contains(block.getBlockPos())
-                        : !options.get(0).meshes().containsKey(block.getBlockPos()))) return -1;
-        if (session.mc.hitResult instanceof EntityHitResult entity
-                && start.distanceToSqr(entity.getLocation())
-                        < start.distanceToSqr(block.getLocation())) return -1;
-        return RegionPicker.nearest(parts, eye, ray);
+        boolean blocked = block.getType() == HitResult.Type.BLOCK;
+        if (!adding
+                && (!blocked
+                        || (session.volume != null
+                                ? !session.volume.box.contains(block.getBlockPos())
+                                : !options.get(0).meshes().containsKey(block.getBlockPos()))))
+            return -1;
+        // A proposed addition can be entirely in air, before the first world hit.
+        double reach = ray.len();
+        if (adding && blocked)
+            reach = Math.min(reach, start.distanceTo(block.getLocation()) + 1e-6);
+        if (session.mc.hitResult instanceof EntityHitResult entity) {
+            double d = start.distanceTo(entity.getLocation());
+            if (!adding && d < start.distanceTo(block.getLocation())) return -1;
+            reach = Math.min(reach, d);
+        }
+        return RegionPicker.nearest(parts, eye, ray.mul(reach / ray.len()));
     }
 
     private Preview update(Camera camera) {
@@ -118,23 +135,30 @@ final class CutFocus {
             error = new Problem("edit.volume_stale");
             return null;
         }
-        prepare();
+        prepare(tool() == ToolKind.ADD);
         if (error != null) return null;
-        int hit = pick(camera);
+        // Preserve the original two-click workflow for a lone fill.
+        int hit = adding && options.size() == 1 ? 0 : pick(camera);
         if (hit != nearest) selected = nearest = hit;
         return selected < 0 ? null : options.get(selected);
     }
 
     Preview render(Camera camera) {
-        if (session.preview != null
-                && session.pending == null
-                && held()
-                && !session.draft.faces.isEmpty()) session.cancelPreview();
-        if (session.preview != null) {
+        if (session.pending != null
+                || !held()
+                || session.draft.faces.isEmpty() && session.draft.active == null) {
+            if (session.pending == null && session.preview == shown && adding && options.size() > 1)
+                session.cancelPreview();
             clear();
             return session.preview;
         }
-        shown = update(camera);
+        var hovered = update(camera);
+        if (session.preview != null && session.preview != hovered) session.cancelPreview();
+        if (adding && options.size() == 1) {
+            shown = null;
+            return session.preview;
+        }
+        shown = hovered;
         return shown;
     }
 
@@ -147,9 +171,19 @@ final class CutFocus {
         var displayed = shown;
         var proposal = update(session.mc.gameRenderer.getMainCamera());
         if (error != null) throw error;
-        if (proposal == null || proposal != displayed) throw new Problem("tool.aim_cut");
-        if (cycle) {
+        if (proposal == null || proposal != displayed && (!adding || options.size() > 1))
+            throw new Problem(adding ? "tool.aim_add" : "tool.aim_cut");
+        if (adding) {
+            if (draft.active != null) draft.select();
+            draft.mode = io.fin1k0.curvemeow.editor.Draft.Mode.ADD;
+        }
+        if (cycle && options.size() > 1) {
+            session.cancelPreview();
             selected = (selected + 1) % options.size();
+            return;
+        }
+        if (adding && (session.preview != proposal || cycle)) {
+            session.preview = proposal;
             return;
         }
         session.preview = proposal;

@@ -52,14 +52,14 @@ final class PreviewBuilder {
         session.preview = region(patch, add, session.choices, session.selected);
     }
 
-    /** Build both cut proposals once, without accepting the active face or mutating the draft. */
-    List<Preview> cuts(List<Face> faces) {
-        if (session.volume != null) return session.volume.previews(session.mc.level, faces, false);
-        if (session.draft.multi()) return split(faces, Draft.Mode.CUT);
+    /** Hover never commits or mutates the draft. */
+    List<Preview> regions(List<Face> faces, boolean add) {
+        if (session.volume != null) return session.volume.previews(session.mc.level, faces, add);
+        if (session.draft.multi()) return split(faces, add ? Draft.Mode.ADD : Draft.Mode.CUT);
         Form patch = Form.patch(faces);
-        var options = Surgery.choices(session.current().shape(), patch, false);
+        var options = Surgery.choices(session.current().shape(), patch, add);
         List<Preview> result = new ArrayList<>();
-        for (int i = 0; i < options.size(); i++) result.add(region(patch, false, options, i));
+        for (int i = 0; i < options.size(); i++) result.add(region(patch, add, options, i));
         return List.copyOf(result);
     }
 

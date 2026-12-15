@@ -61,9 +61,13 @@ public final class EditorOverlay {
         if (session.target == null) return;
         var kind = ToolKind.of(session.mc.player.getMainHandItem());
         var draft = session.draft;
-        var cut = Editor.INSTANCE.cut;
-        var preview = session.preview != null ? session.preview : cut.shown();
-        var mode = modeName(kind == ToolKind.CUT ? Draft.Mode.CUT : draft.mode);
+        var focus = Editor.INSTANCE.focus;
+        var preview = session.preview != null ? session.preview : focus.shown();
+        var mode =
+                modeName(
+                        kind == ToolKind.CUT
+                                ? Draft.Mode.CUT
+                                : kind == ToolKind.ADD ? Draft.Mode.ADD : draft.mode);
         lines.add(
                 session.target.toShortString()
                         + "    "
@@ -89,14 +93,17 @@ public final class EditorOverlay {
         if (preview != null) {
             lines.add(preview.label().getString());
             if (kind == ToolKind.CUT && preview.removal())
-                lines.add(tr(cut.manual() ? "tool.manual_cut" : "tool.live_cut"));
-            else
+                lines.add(tr(focus.manual() ? "tool.manual_cut" : "tool.live_cut"));
+            else if (kind == ToolKind.ADD && !preview.removal())
                 lines.add(
-                        kind == ToolKind.ADD && !draft.faces.isEmpty()
-                                ? tr("tool.confirm")
-                                : tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
-        } else if (kind == ToolKind.CUT && (!draft.faces.isEmpty() || draft.active != null)) {
-            lines.add(tr("tool.aim_cut"));
+                        tr(
+                                session.preview == preview
+                                        ? "tool.confirm"
+                                        : focus.manual() ? "tool.manual_add" : "tool.live_add"));
+            else lines.add(tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
+        } else if ((kind == ToolKind.CUT || kind == ToolKind.ADD)
+                && (!draft.faces.isEmpty() || draft.active != null)) {
+            lines.add(tr(kind == ToolKind.ADD ? "tool.aim_add" : "tool.aim_cut"));
         } else {
             if (kind == ToolKind.TRIANGLE || kind == ToolKind.QUAD) {
                 int corners =
@@ -146,9 +153,9 @@ public final class EditorOverlay {
     public static void render(RenderLevelStageEvent e) {
         if (!session.enabled
                 || e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
-        var cut = Editor.INSTANCE.cut;
-        var preview = cut.render(e.getCamera());
-        boolean live = preview != null && preview == cut.shown();
+        var focus = Editor.INSTANCE.focus;
+        var preview = focus.render(e.getCamera());
+        boolean live = preview != null && preview == focus.shown();
         var base = session.firstCorner != null ? session.firstCorner : session.target;
         if (base == null) return;
         V eye = Cells.v(e.getCamera().getPosition()), offset = Cells.v(base).minus(eye);
@@ -219,7 +226,7 @@ public final class EditorOverlay {
                 previewBox(pose, out, anchor, Cells.v(session.hover).minus(eye));
             }
             if (preview != null) {
-                if (live && !cut.throughSurface()) RenderSystem.enableDepthTest();
+                if (live && !focus.throughSurface()) RenderSystem.enableDepthTest();
                 int color = preview.removal() ? 0xffff795b : 0xff57f4c5;
                 preview.meshes()
                         .forEach(
@@ -253,7 +260,10 @@ public final class EditorOverlay {
                     RenderSystem.enablePolygonOffset();
                     RenderSystem.polygonOffset(-1f, -4f);
                 }
-                int fill = live ? 0x90ff472b : preview.removal() ? 0x32ff694b : 0x3232edcf;
+                int fill =
+                        preview.removal()
+                                ? (live ? 0x90ff472b : 0x32ff694b)
+                                : (live ? 0x7657f4c5 : 0x3232edcf);
                 preview.meshes()
                         .forEach(
                                 (p, m) -> {

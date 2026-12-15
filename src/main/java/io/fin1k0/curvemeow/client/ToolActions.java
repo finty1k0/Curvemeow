@@ -28,8 +28,7 @@ final class ToolActions {
             case SELECT -> select(shift);
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
             case ERASE -> erase();
-            case CUT -> editor.cut.use(shift);
-            case ADD -> add(shift);
+            case CUT, ADD -> editor.focus.use(shift);
             case TEMPLATE -> template(shift);
         }
     }
@@ -135,19 +134,5 @@ final class ToolActions {
         session.draft.erase(origin, editor.vec(camera.getLookVector()).mul(32));
         session.cancelPreview();
         editor.say(tr("tool.erased"));
-    }
-
-    private static void add(boolean cycle) {
-        Draft draft = session.draft;
-        if (session.target == null) throw new Problem("tool.draw");
-        if (draft.active != null) draft.select();
-        if (!draft.points.isEmpty()) throw new Problem("draft.finish");
-        if (draft.faces.isEmpty()) throw new Problem("tool.draw");
-        if (draft.mode != Draft.Mode.ADD) {
-            session.cancelPreview();
-            draft.mode = Draft.Mode.ADD;
-        }
-        if (session.preview != null && !cycle) editor.send(false);
-        else editor.previews.cycle();
     }
 }

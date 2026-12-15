@@ -25,7 +25,7 @@ final class Editor {
     static final Editor INSTANCE = new Editor();
     final EditSession session = new EditSession();
     final PreviewBuilder previews = new PreviewBuilder(session);
-    final CutFocus cut = new CutFocus(this);
+    final RegionFocus focus = new RegionFocus(this);
 
     void say(String message) {
         if (session.mc.player != null)
@@ -196,7 +196,7 @@ final class Editor {
         if (session.pending != null) return;
         if (session.draft.undoAddition()) {
             session.cancelPreview();
-            cut.clear();
+            focus.clear();
             say(tr("draft.undo"));
         } else if (session.preview != null) session.cancelPreview();
         else send(true);

@@ -40,7 +40,7 @@ public final class Tool {
 
     @SubscribeEvent
     public static void leave(ClientPlayerNetworkEvent.LoggingOut e) {
-        editor.cut.clear();
+        editor.focus.clear();
         session.stop();
     }
 

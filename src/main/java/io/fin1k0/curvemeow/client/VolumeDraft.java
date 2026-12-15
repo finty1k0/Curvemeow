@@ -60,6 +60,8 @@ final class VolumeDraft {
                             Messages.text(
                                     "preview.volume",
                                     Messages.text(add ? "preview.add" : "preview.cut"),
+                                    out.size() + 1,
+                                    options.size(),
                                     region.size(),
                                     String.format(Locale.ROOT, "%.4f", choice.region().volume()))));
         }
