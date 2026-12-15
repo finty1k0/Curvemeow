@@ -1,5 +1,7 @@
 package io.fin1k0.curvemeow.forge;
 
+import io.fin1k0.curvemeow.editor.Draft;
+
 import net.minecraftforge.common.ForgeConfigSpec;
 
 /** Display preferences belong to this client, independent of the world and server. */
@@ -8,6 +10,8 @@ public final class ClientConfig {
     public static final int MIN_DOT = 1, MAX_DOT = 12, DEFAULT_DOT = 6;
     public static final ForgeConfigSpec.BooleanValue SQUARE_DOTS;
     public static final ForgeConfigSpec.IntValue DOT_SIZE;
+    public static final ForgeConfigSpec.BooleanValue GRID_VISIBLE;
+    public static final ForgeConfigSpec.ConfigValue<Integer> GRID_RESOLUTION;
     public static final ForgeConfigSpec SPEC;
     public static final ForgeConfigSpec.IntValue MARKER_WIDTH;
 
@@ -22,6 +26,13 @@ public final class ClientConfig {
         DOT_SIZE =
                 builder.comment("Side length of square markers in screen pixels.")
                         .defineInRange("editor.dotSize", DEFAULT_DOT, MIN_DOT, MAX_DOT);
+        GRID_VISIBLE =
+                builder.comment("Show guides on the surface of the selected block.")
+                        .define("editor.gridVisible", true);
+        GRID_RESOLUTION =
+                builder.comment("Grid divisions per block for snapping and guides.")
+                        .defineInList(
+                                "editor.gridResolution", Draft.DEFAULT_GRID, Draft.RESOLUTIONS);
         SPEC = builder.build();
     }
 

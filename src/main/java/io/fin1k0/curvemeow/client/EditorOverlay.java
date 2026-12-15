@@ -9,7 +9,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 
 import io.fin1k0.curvemeow.editor.Draft;
+import io.fin1k0.curvemeow.editor.SurfaceGrid;
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.ClientConfig;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.item.ToolKind;
 
@@ -24,6 +26,8 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid = "curvemeow", value = Dist.CLIENT)
 public final class EditorOverlay {
     private static final EditSession session = Editor.INSTANCE.session;
+
+    private static final SurfaceGrid GRID = new SurfaceGrid();
 
     static String xyz(V p) {
         return String.format(Locale.ROOT, "%.4f  %.4f  %.4f", p.x(), p.y(), p.z());
@@ -50,6 +54,7 @@ public final class EditorOverlay {
                         + tr("panel.grid", draft.grid)
                         + "    "
                         + (draft.multi() ? tr("hud.multi", mode) : mode));
+        if (kind == ToolKind.SELECT) lines.add(GridControls.hint());
         if (preview != null) {
             lines.add(preview.label().getString());
             if (kind == ToolKind.CUT && preview.removal())
@@ -120,8 +125,23 @@ public final class EditorOverlay {
         RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         try {
-            out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             var pose = e.getPoseStack().last();
+            if (preview == null && ClientConfig.GRID_VISIBLE.get()) {
+                RenderSystem.enableDepthTest();
+                out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+                for (var edge : GRID.lines(session.current().shape().mesh(), session.draft.grid)) {
+                    // Bias toward the camera so guides sit on the surface without showing its back.
+                    line(
+                            pose,
+                            out,
+                            offset.plus(edge.a()).mul(.9997),
+                            offset.plus(edge.b()).mul(.9997),
+                            0xb679eaff);
+                }
+                draw(out);
+                RenderSystem.disableDepthTest();
+            }
+            out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             if (session.target != null) {
                 for (V axis : V.AXES)
                     for (int i = 0; i < 4; i++) {

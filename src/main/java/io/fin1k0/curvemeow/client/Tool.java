@@ -2,6 +2,8 @@ package io.fin1k0.curvemeow.client;
 
 import static io.fin1k0.curvemeow.client.Labels.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import io.fin1k0.curvemeow.item.ToolKind;
 
 import net.minecraft.world.InteractionHand;
@@ -40,6 +42,15 @@ public final class Tool {
     public static void leave(ClientPlayerNetworkEvent.LoggingOut e) {
         editor.cut.clear();
         session.stop();
+    }
+
+    @SubscribeEvent
+    public static void mouse(InputEvent.MouseButton.Pre e) {
+        if (session.enabled
+                && GridControls.input(
+                        InputConstants.Type.MOUSE.getOrCreate(e.getButton()),
+                        e.getAction(),
+                        e.getModifiers())) e.setCanceled(true);
     }
 
     @SubscribeEvent

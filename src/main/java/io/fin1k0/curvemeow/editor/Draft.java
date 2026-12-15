@@ -15,8 +15,10 @@ public final class Draft {
         SHEET
     }
 
+    public static final List<Integer> RESOLUTIONS = List.of(2, 4, 8, 16);
+    public static final int DEFAULT_GRID = 4;
     public Mode mode = Mode.CUT;
-    public int corners = 4, grid = 4, node = -1;
+    public int corners = 4, grid = DEFAULT_GRID, node = -1;
     public boolean curved, project, across;
     public V cursor;
     public List<V> axes;
@@ -45,7 +47,8 @@ public final class Draft {
     }
 
     public void changeGrid(int dir) {
-        grid = dir > 0 ? grid == 16 ? 2 : grid * 2 : grid == 2 ? 16 : grid / 2;
+        int index = RESOLUTIONS.indexOf(grid);
+        grid = RESOLUTIONS.get(Math.floorMod(index + dir, RESOLUTIONS.size()));
     }
 
     public void toggleCurve() {

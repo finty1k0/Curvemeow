@@ -24,19 +24,10 @@ final class ToolActions {
         if (session.pending != null) throw new Problem("hud.wait");
         switch (tool) {
             case SELECT -> select();
-            case GRID -> {
-                session.draft.changeGrid(shift ? -1 : 1);
-                editor.say(tr("panel.grid", session.draft.grid));
-            }
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
             case ERASE -> erase(shift);
             case CUT -> editor.cut.use(shift);
             case ADD -> add(shift);
-            case RESTORE -> {
-                var pos = aimed();
-                if (Cells.get(session.mc.level, pos) == null) throw new Problem("tool.original");
-                editor.direct(pos, Action.RESET, "");
-            }
             case TEMPLATE -> template(shift);
         }
     }

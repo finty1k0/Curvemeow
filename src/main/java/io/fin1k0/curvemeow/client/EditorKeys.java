@@ -11,7 +11,7 @@ import net.minecraftforge.client.settings.IKeyConflictContext;
 import java.util.*;
 
 final class EditorKeys {
-    private static final IKeyConflictContext CONTEXT =
+    static final IKeyConflictContext CONTEXT =
             new IKeyConflictContext() {
                 public boolean isActive() {
                     return Editor.INSTANCE.session.enabled
@@ -25,6 +25,7 @@ final class EditorKeys {
     private static final Map<Integer, KeyMapping> BINDINGS = new LinkedHashMap<>();
 
     static void register(RegisterKeyMappingsEvent e) {
+        GridControls.register(e);
         bind(e, GLFW_KEY_LEFT, "left");
         bind(e, GLFW_KEY_RIGHT, "right");
         bind(e, GLFW_KEY_UP, "up");

@@ -13,13 +13,11 @@ import java.util.*;
 /** Declaration order only controls the creative tab. No hotbar slots are reserved. */
 public enum ToolKind {
     SELECT,
-    GRID,
     TRIANGLE,
     QUAD,
     ERASE,
     CUT,
     ADD,
-    RESTORE,
     TEMPLATE;
 
     public final String id = name().toLowerCase(Locale.ROOT);
@@ -38,6 +36,13 @@ public enum ToolKind {
         for (ToolKind kind : values())
             kind.item = items.register(kind.id, () -> new EditorItem(kind));
         items.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (MissingMappingsEvent event) -> {
+                    for (var mapping : event.getMappings(Registries.ITEM, namespace)) {
+                        String path = mapping.getKey().getPath();
+                        if (path.equals("grid") || path.equals("restore")) mapping.ignore();
+                    }
+                });
         var tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, namespace);
         tabs.register(
                 "tools",

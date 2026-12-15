@@ -2,6 +2,8 @@ package io.fin1k0.curvemeow.client;
 
 import static org.lwjgl.glfw.GLFW.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 public final class EditorInput {
     private static final Editor editor = Editor.INSTANCE;
     private static final EditSession session = editor.session;
@@ -57,8 +59,9 @@ public final class EditorInput {
     }
 
     public static boolean intercept(int key, int scan, int action, int mods) {
-        return session.enabled
-                && session.mc.screen == null
-                && key(EditorKeys.action(key, scan), action, mods);
+        if (!session.enabled || session.mc.screen != null) return false;
+        if (key != GLFW_KEY_ESCAPE
+                && GridControls.input(InputConstants.getKey(key, scan), action, mods)) return true;
+        return key(EditorKeys.action(key, scan), action, mods);
     }
 }

@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.client;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
+import io.fin1k0.curvemeow.forge.ClientConfig;
 import io.fin1k0.curvemeow.forge.WorldQueries;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.sync.*;
@@ -54,6 +55,7 @@ final class EditSession {
     BlockPos lock() {
         if (target == null) {
             if (hover == null) throw new Problem("draft.aim");
+            draft.grid = ClientConfig.GRID_RESOLUTION.get();
             target = hover;
             original = Wire.Target.at(mc.level, target);
         }
@@ -91,6 +93,7 @@ final class EditSession {
     void select(BlockPos pos) {
         enabled = true;
         editingLevel = mc.level;
+        draft.grid = ClientConfig.GRID_RESOLUTION.get();
         hover = pos;
         target = pos;
         original = Wire.Target.at(mc.level, pos);
