@@ -154,7 +154,7 @@ public final class EditorOverlay {
                 V prev = null;
                 for (V p : session.draft.points) {
                     mark(offset.plus(p), pose, out, 0xff67dfff);
-                    if (prev != null)
+                    if (prev != null && session.draft.active == null)
                         line(pose, out, offset.plus(prev), offset.plus(p), 0xff67dfff);
                     prev = p;
                 }

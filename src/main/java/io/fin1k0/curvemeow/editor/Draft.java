@@ -49,7 +49,7 @@ public final class Draft {
     }
 
     public void toggleCurve() {
-        if (active != null) active = Face.of(points, !curved);
+        if (active != null) active = Face.of(active.nodes().subList(0, corners), !curved);
         curved = !curved;
         unlock();
     }
@@ -105,7 +105,8 @@ public final class Draft {
         if (points.size() + 1 == corners) {
             var all = new ArrayList<>(points);
             all.add(cursor);
-            active = Face.of(all, curved);
+            // Keep points in click order for Backspace. Only the face uses boundary order.
+            active = Face.of(corners == 4 ? QuadOrder.arrange(all, faces) : all, curved);
             if (curved)
                 for (Face f : faces)
                     for (int j = 0; j < f.corners(); j++)
