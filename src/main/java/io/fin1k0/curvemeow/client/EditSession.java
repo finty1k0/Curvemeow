@@ -26,9 +26,12 @@ final class EditSession {
     net.minecraft.client.multiplayer.ClientLevel editingLevel;
     Map<BlockPos, Form> old = Map.of();
     Preview preview;
+    VolumeDraft volume;
 
     void reset() {
         draft.clear();
+        volume = null;
+        draft.extent = V.ONE;
         target = null;
         pinned = false;
         original = null;
@@ -74,6 +77,10 @@ final class EditSession {
             return;
         }
         if (r.accepted()) {
+            if (volume != null && mc.level != null) {
+                selectVolume(new VolumeDraft(volume.first, volume.second, mc.level));
+                return;
+            }
             BlockPos keep = pinned ? target : null;
             reset();
             if (keep != null && mc.level != null) select(keep);
@@ -98,6 +105,15 @@ final class EditSession {
         target = pos;
         original = Wire.Target.at(mc.level, pos);
         pinned = true;
+    }
+
+    void selectVolume(VolumeDraft next) {
+        reset();
+        select(next.box.min());
+        volume = next;
+        draft.extent = volume.box.size();
+        draft.across = false;
+        draft.mode = Draft.Mode.CUT;
     }
 
     void toggleAcross() {

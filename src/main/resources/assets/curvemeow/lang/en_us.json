@@ -221,8 +221,8 @@
   "key.categories.curvemeow": "CurveMeow",
   "itemGroup.curvemeow": "CurveMeow",
   "item.curvemeow.select": "Block Selector",
-  "item.curvemeow.select.use": "Right-click a block to edit it.",
-  "item.curvemeow.select.extra": "Right-click again to exit. Use grid keys while selected.",
+  "item.curvemeow.select.use": "Right-click a block. Shift + right-click the opposite corner to select a box.",
+  "item.curvemeow.select.extra": "Right-click the selection to exit. Grid keys work while holding this tool.",
   "item.curvemeow.triangle": "Triangle Pen",
   "item.curvemeow.triangle.use": "Pick 3 corners. Right-click to finish.",
   "item.curvemeow.triangle.extra": "C for curves, N to select a node.",
@@ -284,5 +284,12 @@
   "curvemeow.edit.volume_size": "Select 2–128 blocks with a diagonal of at most 20 blocks.",
   "curvemeow.edit.volume_group": "This selection includes a grouped block. Ungroup it before editing.",
   "curvemeow.edit.outside_volume": "Keep all points and curves inside the selection.",
-  "curvemeow.edit.volume_undo": "Select the last edited volume to undo it."
+  "curvemeow.edit.volume_undo": "Select the last edited volume to undo it.",
+  "curvemeow.tool.volume_template": "Templates work on a single block. Exit the box selection first.",
+  "curvemeow.edit.volume_stale": "Selection changed. Exit and select both corners again.",
+  "curvemeow.preview.volume": "%s · %s affected blocks · %s blocks³",
+  "curvemeow.tool.volume": "Editing %s to %s",
+  "curvemeow.hud.volume": "Selection %s × %s × %s   %s blocks",
+  "curvemeow.hud.first_corner": "Shift + right-click the opposite corner to edit a box",
+  "curvemeow.hud.second_corner": "Right-click inside to exit   Shift + right-click to resize"
 }

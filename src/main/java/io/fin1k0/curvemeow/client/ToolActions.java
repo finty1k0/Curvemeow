@@ -23,7 +23,7 @@ final class ToolActions {
     static void use(ToolKind tool, boolean shift) {
         if (session.pending != null) throw new Problem("hud.wait");
         switch (tool) {
-            case SELECT -> select();
+            case SELECT -> select(shift);
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
             case ERASE -> erase();
             case CUT -> editor.cut.use(shift);
@@ -33,6 +33,7 @@ final class ToolActions {
     }
 
     private static void template(boolean save) {
+        if (session.volume != null) throw new Problem("tool.volume_template");
         var mc = session.mc;
         var stack = mc.player.getMainHandItem();
         var reference = TemplateData.reference(mc.player);
@@ -73,8 +74,23 @@ final class ToolActions {
         return pos;
     }
 
-    private static void select() {
+    private static void select(boolean opposite) {
         var pos = hit();
+        if (opposite && session.target != null && pos != null) {
+            if (session.hasWork()) throw new Problem("tool.unfinished");
+            var first = session.volume == null ? session.target : session.volume.first;
+            var second = aimed();
+            var box = io.fin1k0.curvemeow.forge.Selection.between(first, second);
+            for (var p : box.positions())
+                if (session.mc.player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5)
+                        >= 144) throw new Problem("edit.access");
+            var next = new VolumeDraft(first, second, session.mc.level);
+            next.load(session.mc.level);
+            session.selectVolume(next);
+            editor.say(tr("tool.volume", box.min().toShortString(), box.max().toShortString()));
+            return;
+        }
+        if (session.volume != null && pos != null && session.volume.box.contains(pos)) pos = null;
         if (session.target != null && (pos == null || session.target.equals(pos))) {
             session.stop();
             editor.say(tr("tool.exited"));

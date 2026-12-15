@@ -23,6 +23,16 @@ final class PreviewBuilder {
     void cycle() {
         if (session.draft.active != null || !session.draft.points.isEmpty())
             throw new Problem("draft.finish");
+        if (session.volume != null) {
+            var options =
+                    session.volume.previews(
+                            session.mc.level,
+                            session.draft.faces,
+                            session.draft.mode == Draft.Mode.ADD);
+            session.selected = (session.selected + 1) % options.size();
+            session.preview = options.get(session.selected);
+            return;
+        }
         if (session.draft.multi()) {
             var options = split(session.draft.faces, session.draft.mode);
             session.selected = (session.selected + 1) % options.size();
@@ -44,6 +54,7 @@ final class PreviewBuilder {
 
     /** Build both cut proposals once, without accepting the active face or mutating the draft. */
     List<Preview> cuts(List<Face> faces) {
+        if (session.volume != null) return session.volume.previews(session.mc.level, faces, false);
         if (session.draft.multi()) return split(faces, Draft.Mode.CUT);
         Form patch = Form.patch(faces);
         var options = Surgery.choices(session.current().shape(), patch, false);

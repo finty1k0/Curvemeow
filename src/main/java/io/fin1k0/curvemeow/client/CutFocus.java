@@ -94,7 +94,9 @@ final class CutFocus {
                                 ClipContext.Fluid.NONE,
                                 session.mc.player));
         if (block.getType() != HitResult.Type.BLOCK
-                || !options.get(0).meshes().containsKey(block.getBlockPos())) return -1;
+                || (session.volume != null
+                        ? !session.volume.box.contains(block.getBlockPos())
+                        : !options.get(0).meshes().containsKey(block.getBlockPos()))) return -1;
         if (session.mc.hitResult instanceof EntityHitResult entity
                 && start.distanceToSqr(entity.getLocation())
                         < start.distanceToSqr(block.getLocation())) return -1;
@@ -109,6 +111,11 @@ final class CutFocus {
                 || session.pending != null
                 || draft.active == null && (draft.faces.isEmpty() || !draft.points.isEmpty())) {
             clear();
+            return null;
+        }
+        if (session.volume != null && !session.volume.current(session.mc.level)) {
+            clear();
+            error = new Problem("edit.volume_stale");
             return null;
         }
         prepare();

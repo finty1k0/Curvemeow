@@ -21,6 +21,7 @@ public final class Draft {
     public int corners = 4, grid = DEFAULT_GRID, node = -1;
     public boolean curved, project, across;
     public V cursor;
+    public V extent = V.ONE;
     public List<V> axes;
     public final List<Face> faces = new ArrayList<>();
     public final List<V> points = new ArrayList<>();
@@ -73,7 +74,7 @@ public final class Draft {
         if (cursor == null) return;
         if (axes == null) axes = directions;
         V next = cursor.plus(axes.get(axis).mul((double) sign / grid)).snap();
-        if (!multi()) next = next.max(V.ZERO).min(V.ONE);
+        if (!multi()) next = next.max(V.ZERO).min(extent);
         if (next.len() > 20) throw new Problem("draft.range");
         if (node >= 0) {
             if (node < corners * 2) {

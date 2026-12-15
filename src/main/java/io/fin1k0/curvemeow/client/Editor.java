@@ -61,6 +61,7 @@ final class Editor {
             if (session.hover != null
                     && (session.target == null
                             || session.draft.multi()
+                            || session.volume != null && session.volume.box.contains(p)
                             || session.target.equals(p))) {
                 V origin = Cells.v(p),
                         eye =
@@ -89,7 +90,28 @@ final class Editor {
             }
         }
         if (!session.draft.locked() && session.draft.node < 0 && session.draft.active == null)
-            session.draft.cursor = null;
+            session.draft.cursor = session.volume == null ? null : boxCursor();
+    }
+
+    // After a cut an entire cell can be air. Its outer corners are still usable for filling.
+    private V boxCursor() {
+        var camera = session.mc.gameRenderer.getMainCamera();
+        Vec3 start = camera.getPosition(),
+                end = start.add(Cells.mc(vec(camera.getLookVector()).mul(12)));
+        var box = session.volume.box;
+        var hit =
+                new AABB(
+                                Vec3.atLowerCornerOf(box.min()),
+                                Vec3.atLowerCornerOf(box.max().offset(1, 1, 1)))
+                        .clip(start, end);
+        if (hit.isEmpty()
+                || session.mc.hitResult != null
+                        && session.mc.hitResult.getType() != HitResult.Type.MISS
+                        && start.distanceToSqr(session.mc.hitResult.getLocation()) + 1e-6
+                                < start.distanceToSqr(hit.get())) return null;
+        V p = Cells.v(hit.get()).minus(Cells.v(box.min()));
+        int g = session.draft.grid;
+        return p.mul(g).plus(V.ONE.mul(.5)).floor().mul(1.0 / g).max(V.ZERO).min(box.size());
     }
 
     V vec(Vector3f v) {
@@ -183,6 +205,16 @@ final class Editor {
         if (!undo && session.preview == null) throw new Problem("draft.select");
         UUID id = UUID.randomUUID();
         String dimension = WorldQueries.dim(session.mc.level);
+        if (session.volume != null) {
+            if (!session.volume.current(session.mc.level)) throw new Problem("edit.volume_stale");
+            if (undo) {
+                Wire.send(
+                        new Wire.Request(
+                                id, dimension, Action.VOLUME_UNDO, session.volume.versions, ""));
+                session.pending = id;
+                return;
+            }
+        }
         Wire.send(
                 undo
                         ? new Wire.Request(id, dimension, Action.UNDO, List.of(), "")

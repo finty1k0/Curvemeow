@@ -54,7 +54,22 @@ public final class EditorOverlay {
                         + tr("panel.grid", draft.grid)
                         + "    "
                         + (draft.multi() ? tr("hud.multi", mode) : mode));
-        if (kind == ToolKind.SELECT) lines.add(GridControls.hint());
+        if (session.volume != null) {
+            var box = session.volume.box;
+            V size = box.size();
+            lines.add(
+                    tr(
+                            "hud.volume",
+                            (int) size.x(),
+                            (int) size.y(),
+                            (int) size.z(),
+                            session.volume.versions.size()));
+            if (!session.volume.current(session.mc.level)) lines.add(tr("edit.volume_stale"));
+        }
+        if (kind == ToolKind.SELECT) {
+            lines.add(tr(session.volume == null ? "hud.first_corner" : "hud.second_corner"));
+            lines.add(GridControls.hint());
+        }
         if (preview != null) {
             lines.add(preview.label().getString());
             if (kind == ToolKind.CUT && preview.removal())
@@ -129,28 +144,54 @@ public final class EditorOverlay {
             if (preview == null && ClientConfig.GRID_VISIBLE.get()) {
                 RenderSystem.enableDepthTest();
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-                for (var edge : GRID.lines(session.current().shape().mesh(), session.draft.grid)) {
-                    // Bias toward the camera so guides sit on the surface without showing its back.
-                    line(
+                if (session.volume == null)
+                    grid(
                             pose,
                             out,
-                            offset.plus(edge.a()).mul(.9997),
-                            offset.plus(edge.b()).mul(.9997),
-                            0xb679eaff);
-                }
+                            offset,
+                            GRID.lines(session.current().shape().mesh(), session.draft.grid));
+                else
+                    for (var target : session.volume.versions) {
+                        var p = target.pos();
+                        if (session.mc.level.getBlockState(p).isAir()) continue;
+                        Mesh mesh =
+                                io.fin1k0.curvemeow.forge.WorldQueries.current(session.mc.level, p)
+                                        .shape()
+                                        .mesh();
+                        V origin = Cells.v(p).minus(eye);
+                        grid(pose, out, origin, session.volume.grid(p, mesh, session.draft.grid));
+                        for (var edge : Outline.features(mesh))
+                            line(
+                                    pose,
+                                    out,
+                                    origin.plus(edge.a()).mul(.9997),
+                                    origin.plus(edge.b()).mul(.9997),
+                                    0xdd7ae7cf);
+                    }
                 draw(out);
                 RenderSystem.disableDepthTest();
             }
             out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-            if (session.target != null) {
-                for (V axis : V.AXES)
-                    for (int i = 0; i < 4; i++) {
-                        int a = V.AXES.indexOf(axis);
-                        V start =
-                                offset.plus(V.AXES.get((a + 1) % 3).mul(i & 1))
-                                        .plus(V.AXES.get((a + 2) % 3).mul(i >> 1));
-                        line(pose, out, start, start.plus(axis), 0x997adbf5);
-                    }
+            V extent = session.draft.extent;
+            box(pose, out, offset, extent, session.volume == null ? 0x997adbf5 : 0xec64ecce);
+            var first = session.volume == null ? base : session.volume.first;
+            V anchor = Cells.v(first).minus(eye);
+            if (session.volume != null) {
+                box(pose, out, anchor, V.ONE, 0xb576beff);
+                box(pose, out, Cells.v(session.volume.second).minus(eye), V.ONE, 0xcaffcc63);
+            }
+            if (ToolKind.of(session.mc.player.getMainHandItem()) == ToolKind.SELECT
+                    && session.hover != null
+                    && !session.hover.equals(first)
+                    && !session.hasWork()
+                    && session.mc.options.keyShift.isDown()) {
+                V d = Cells.v(session.hover).minus(Cells.v(first));
+                box(
+                        pose,
+                        out,
+                        anchor.plus(d.min(V.ZERO)),
+                        d.max(V.ZERO).minus(d.min(V.ZERO)).plus(V.ONE),
+                        0xdfffcc63);
             }
             if (preview != null) {
                 if (live && !cut.throughSurface()) RenderSystem.enableDepthTest();
@@ -207,6 +248,29 @@ public final class EditorOverlay {
             RenderSystem.depthMask(true);
             RenderSystem.enableDepthTest();
             RenderSystem.disableBlend();
+        }
+    }
+
+    private static void grid(
+            PoseStack.Pose pose, VertexConsumer out, V offset, List<Mesh.Edge> edges) {
+        for (var edge : edges)
+            line(
+                    pose,
+                    out,
+                    offset.plus(edge.a()).mul(.9997),
+                    offset.plus(edge.b()).mul(.9997),
+                    0xb679eaff);
+    }
+
+    private static void box(PoseStack.Pose pose, VertexConsumer out, V origin, V size, int color) {
+        for (int a = 0; a < 3; a++) {
+            int b = (a + 1) % 3, c = (a + 2) % 3;
+            for (int i = 0; i < 4; i++) {
+                V start =
+                        origin.plus(V.AXES.get(b).mul(size.get(b) * (i & 1)))
+                                .plus(V.AXES.get(c).mul(size.get(c) * (i >> 1)));
+                line(pose, out, start, start.plus(V.AXES.get(a).mul(size.get(a))), color);
+            }
         }
     }
 

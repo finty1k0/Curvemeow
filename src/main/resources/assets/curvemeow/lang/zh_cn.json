@@ -221,8 +221,8 @@
   "key.categories.curvemeow": "CurveMeow",
   "itemGroup.curvemeow": "CurveMeow",
   "item.curvemeow.select": "方块选择器",
-  "item.curvemeow.select.use": "右键方块进入编辑。",
-  "item.curvemeow.select.extra": "再次右键退出。选中后可用快捷键调网格。",
+  "item.curvemeow.select.use": "右键选择方块，Shift + 右键对角方块框选范围。",
+  "item.curvemeow.select.extra": "右键选区退出。手持选择器可用快捷键调整网格。",
   "item.curvemeow.triangle": "三角面笔",
   "item.curvemeow.triangle.use": "右键选 3 个角，再右键确认面。",
   "item.curvemeow.triangle.extra": "C 切换平曲，N 选择插值点。",
@@ -284,5 +284,12 @@
   "curvemeow.edit.volume_size": "请选择 2–128 格，对角线不超过 20 格。",
   "curvemeow.edit.volume_group": "选区包含已分组方块，请先解除分组。",
   "curvemeow.edit.outside_volume": "所有点和曲面都必须在选区内。",
-  "curvemeow.edit.volume_undo": "请选中上一次编辑的范围后再撤销。"
+  "curvemeow.edit.volume_undo": "请选中上一次编辑的范围后再撤销。",
+  "curvemeow.tool.volume_template": "模板用于单个方块，请先退出选区。",
+  "curvemeow.edit.volume_stale": "选区已经变化，请退出并重新选择两个角点。",
+  "curvemeow.preview.volume": "%s · 影响 %s 格 · 体积 %s 格³",
+  "curvemeow.tool.volume": "整体编辑 %s 至 %s",
+  "curvemeow.hud.volume": "选区 %s × %s × %s   共 %s 格",
+  "curvemeow.hud.first_corner": "Shift + 右键选择对角方块，开始整体编辑",
+  "curvemeow.hud.second_corner": "右键选区内退出    Shift + 右键调整对角"
 }
