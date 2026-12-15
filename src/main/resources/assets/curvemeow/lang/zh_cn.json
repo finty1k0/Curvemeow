@@ -54,7 +54,7 @@
   "curvemeow.geometry.inside": "新面穿入旧实体",
   "curvemeow.geometry.outside": "切面在实体外",
   "curvemeow.geometry.manifold": "非流形面片",
-  "curvemeow.geometry.regions": "面片未恰好分为两区，检查开边",
+  "curvemeow.geometry.regions": "还没有分出完整的切削区域，请检查未接合的边。",
   "curvemeow.geometry.seed": "无有效体积或参考点",
   "curvemeow.geometry.join": "补料需要接合面",
   "curvemeow.geometry.thin": "区域过薄，无法选取内部点",

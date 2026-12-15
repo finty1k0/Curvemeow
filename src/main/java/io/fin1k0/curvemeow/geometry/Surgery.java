@@ -6,7 +6,7 @@ import io.fin1k0.curvemeow.diagnostic.Problem;
 
 import java.util.*;
 
-/** Constrain the old boundary to the rim of a finite patch, then flood each side. */
+/** Constrain the old boundary to the actual edges of a finite patch. */
 public final class Surgery {
     private static final double EPS = 1e-10;
 
@@ -58,101 +58,33 @@ public final class Surgery {
 
     static List<Result> solve(Body base, List<Tri> patch, boolean add) {
         List<Tri> skin = new ArrayList<>(base.triangles()), cap = new ArrayList<>(patch);
-        Map<Edge, Integer> counts = new LinkedHashMap<>();
-        for (Tri t : cap) {
+        for (Tri t : cap)
             if (base.contains(t.center()) == add)
                 throw new Problem(add ? "geometry.inside" : "geometry.outside");
-            for (Edge e : edges(t))
-                if (counts.merge(e.key(), 1, Integer::sum) > 2)
-                    throw new Problem("geometry.manifold");
-        }
-        List<Edge> rim =
-                counts.entrySet().stream()
-                        .filter(e -> e.getValue() == 1)
-                        .map(Map.Entry::getKey)
-                        .toList();
-        if (rim.isEmpty()) return cavity(base, cap, add);
-        for (Edge e : rim) {
+        // Even a shared edge can lie on the skin, e.g. the bottom of a V-shaped cut.
+        // Leave free edges open instead of extending them to the boundary.
+        Map<V, Boolean> surface = new HashMap<>();
+        var seams = new LinkedHashSet<Edge>();
+        for (Tri t : cap)
+            for (Edge e : edges(t)) {
+                if (!surface.computeIfAbsent(e.a(), p -> onSurface(base, p))
+                        || !surface.computeIfAbsent(e.b(), p -> onSurface(base, p))) continue;
+                if (onSurface(base, e.a().plus(e.b()).mul(.5))) seams.add(e.key());
+            }
+        for (Edge e : seams) {
             insert(skin, e.a());
             insert(skin, e.b());
         }
-        Set<Edge> seam = new LinkedHashSet<>();
-        for (Edge e : rim) trace(skin, cap, e, seam);
-        Map<Edge, List<Tri>> byEdge = index(skin);
-        Set<Tri> rest = new LinkedHashSet<>(skin);
-        List<List<Tri>> sides = new ArrayList<>();
-        for (Edge e : seam)
-            for (Tri t : byEdge.get(e))
-                if (rest.contains(t)) {
-                    List<Tri> side = new ArrayList<>();
-                    ArrayDeque<Tri> queue = new ArrayDeque<>(List.of(t));
-                    while (!queue.isEmpty()) {
-                        Tri next = queue.remove();
-                        if (!rest.remove(next)) continue;
-                        side.add(next);
-                        for (Edge edge : edges(next))
-                            if (!seam.contains(edge.key())) queue.addAll(byEdge.get(edge.key()));
-                    }
-                    sides.add(side);
-                }
-        if (sides.size() != 2) throw new Problem("geometry.regions");
-        List<Result> result = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            var selected = sides.get(i);
-            List<Tri> boundary = new ArrayList<>(add ? flip(selected) : selected);
-            List<Tri> cover = orient(boundary, cap);
-            boundary.addAll(cover);
-            if (boundary.stream().mapToDouble(Tri::signedVolume).sum() <= 1e-14) continue;
-            List<Tri> kept = new ArrayList<>(sides.get(1 - i));
-            distribute(rest, boundary, kept, add);
-            Body region = new Body(boundary);
-            kept.addAll(add ? cover : flip(cover));
-            Body solid = new Body(kept);
-            V seed = seed(region);
-            if (base.contains(seed) == add) continue;
-            result.add(new Result(solid, region, seed, cover.contains(cap.get(0).flip()), cover));
-        }
-        if (result.isEmpty() || !add && result.size() != 2) throw new Problem("geometry.seed");
-        return result;
+        for (Edge e : seams) trace(skin, cap, e);
+        return Regions.find(base, skin, cap, add);
     }
 
-    private static List<Result> cavity(Body base, List<Tri> cap, boolean add) {
-        if (add) throw new Problem("geometry.join");
-        if (cap.stream().mapToDouble(Tri::signedVolume).sum() < 0) cap = flip(cap);
-        var ts = new ArrayList<Tri>();
-        var region = new ArrayList<>(cap);
-        distribute(base.triangles(), region, ts, false);
-        Body removed = new Body(region);
-        ts.addAll(flip(cap));
-        return List.of(new Result(new Body(ts), removed, seed(removed), false, List.of()));
+    private static boolean onSurface(Body base, V point) {
+        for (Tri t : base.triangles()) if (on(t, point)) return true;
+        return false;
     }
 
-    // Whole shells that the seam never touched include both disconnected objects and
-    // cavity walls. A closed component belongs to one side, unless it intersects the
-    // patch, which the resulting Body topology checks reject.
-    private static void distribute(
-            Collection<Tri> untouched, List<Tri> region, List<Tri> kept, boolean add) {
-        if (untouched.isEmpty()) return;
-        var surface = List.copyOf(region);
-        var byEdge = index(List.copyOf(untouched));
-        var remaining = new LinkedHashSet<>(untouched);
-        while (!remaining.isEmpty()) {
-            Tri first = remaining.iterator().next();
-            boolean inside = Mesh.contains(surface, first.center());
-            if (inside && add) throw new Problem("geometry.join");
-            var dest = inside ? region : kept;
-            var queue = new ArrayDeque<Tri>();
-            queue.add(first);
-            while (!queue.isEmpty()) {
-                var t = queue.remove();
-                if (!remaining.remove(t)) continue;
-                dest.add(t);
-                for (var edge : edges(t)) queue.addAll(byEdge.get(edge.key()));
-            }
-        }
-    }
-
-    private static V seed(Body region) {
+    static V seed(Body region) {
         List<Tri> byArea = new ArrayList<>(region.triangles());
         byArea.sort(Comparator.comparingDouble(t -> -t.cross().sq()));
         for (Tri face : byArea)
@@ -178,31 +110,6 @@ public final class Surgery {
         for (Edge e : edges(t))
             if (e.b().minus(e.a()).cross(p.minus(e.a())).dot(n) < -EPS) return false;
         return true;
-    }
-
-    private static Map<Edge, List<Tri>> index(List<Tri> ts) {
-        Map<Edge, List<Tri>> map = new HashMap<>();
-        for (Tri t : ts)
-            for (Edge e : edges(t)) map.computeIfAbsent(e.key(), k -> new ArrayList<>(2)).add(t);
-        return map;
-    }
-
-    private static List<Tri> orient(List<Tri> skin, List<Tri> patch) {
-        Map<Edge, List<Tri>> index = index(patch);
-        Set<Tri> rest = new HashSet<>(patch);
-        List<Tri> out = new ArrayList<>();
-        Queue<Tri> q = new ArrayDeque<>(skin);
-        while (!q.isEmpty()) {
-            for (Edge edge : edges(q.remove()))
-                for (Tri t : index.getOrDefault(edge.key(), List.of())) {
-                    if (!rest.remove(t)) continue;
-                    Tri next = edges(t).contains(edge) ? t.flip() : t;
-                    q.add(next);
-                    out.add(next);
-                }
-        }
-        if (!rest.isEmpty()) throw new Problem("geometry.detached");
-        return out;
     }
 
     private static List<Tri> flip(List<Tri> triangles) {
@@ -249,7 +156,7 @@ public final class Surgery {
 
     // Follow a rim segment through the old triangulation. Both sides receive the same snapped
     // vertex.
-    private static void trace(List<Tri> skin, List<Tri> cap, Edge segment, Set<Edge> seam) {
+    private static void trace(List<Tri> skin, List<Tri> cap, Edge segment) {
         V start = segment.a(), end = segment.b();
         for (int step = 0; step < 2048; step++) {
             Edge remaining = new Edge(start, end);
@@ -287,7 +194,6 @@ public final class Surgery {
             if (next == null || next.equals(start)) throw new Problem("geometry.unjoined", start);
             if (crossed != null && !next.equals(crossed.a()) && !next.equals(crossed.b()))
                 split(skin, crossed, next);
-            seam.add(new Edge(start, next).key());
             if (next.equals(end)) return;
             split(cap, remaining, next);
             start = next;

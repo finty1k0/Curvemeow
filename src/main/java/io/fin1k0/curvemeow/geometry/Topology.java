@@ -19,15 +19,13 @@ final class Topology {
         }
     }
 
-    static void validate(List<Tri> triangles) {
+    static void links(List<Tri> triangles) {
         Map<V, Map<V, V>> rings = new HashMap<>();
-        List<Bounds> bounds = new ArrayList<>(triangles.size());
         for (Tri t : triangles) {
             var vertices = t.points();
             for (int i = 0; i < 3; i++)
                 rings.computeIfAbsent(vertices.get(i), v -> new HashMap<>())
                         .put(vertices.get((i + 1) % 3), vertices.get((i + 2) % 3));
-            bounds.add(new Bounds(t));
         }
         for (var ring : rings.values()) {
             V start = ring.keySet().iterator().next(), current = start;
@@ -38,6 +36,11 @@ final class Topology {
             } while (!current.equals(start));
             if (count != ring.size()) throw new Problem("geometry.vertex");
         }
+    }
+
+    static void intersections(List<Tri> triangles) {
+        List<Bounds> bounds = new ArrayList<>(triangles.size());
+        for (Tri t : triangles) bounds.add(new Bounds(t));
         bounds.sort(Comparator.comparingDouble(b -> b.min.x()));
         for (int i = 0; i < bounds.size(); i++) {
             Bounds a = bounds.get(i);

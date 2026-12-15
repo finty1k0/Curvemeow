@@ -54,7 +54,7 @@
   "curvemeow.geometry.inside": "New face intersects the solid",
   "curvemeow.geometry.outside": "Cut lies outside the solid",
   "curvemeow.geometry.manifold": "Non-manifold patch",
-  "curvemeow.geometry.regions": "Expected two regions. Check for open edges.",
+  "curvemeow.geometry.regions": "No closed cut region. Check the open edges.",
   "curvemeow.geometry.seed": "No valid volume or seed point",
   "curvemeow.geometry.join": "Adding material requires a joining face",
   "curvemeow.geometry.thin": "Region too thin for an interior point",

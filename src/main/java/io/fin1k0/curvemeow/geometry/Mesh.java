@@ -61,7 +61,7 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
         return List.of(new Edge(t.a(), t.b()), new Edge(t.b(), t.c()), new Edge(t.c(), t.a()));
     }
 
-    static void validate(List<Tri> ts) {
+    private static void checkShell(List<Tri> ts) {
         Set<Edge> edges = new HashSet<>();
         for (Tri t : ts)
             for (Edge e : edges(t)) if (!edges.add(e)) throw new Problem("geometry.duplicate", e);
@@ -69,7 +69,22 @@ public record Mesh(List<Tri> triangles, boolean solid, int thickness) {
             if (!edges.contains(e.reverse())) throw new Problem("geometry.open", e);
         if (ts.stream().mapToDouble(Tri::signedVolume).sum() <= 0)
             throw new Problem("geometry.volume");
-        Topology.validate(ts);
+        Topology.links(ts);
+    }
+
+    static void validate(List<Tri> ts) {
+        try {
+            checkShell(ts);
+        } catch (Problem failure) {
+            if (!failure.key().equals("geometry.duplicate")
+                    && !failure.key().equals("geometry.vertex")) throw failure;
+            // Independent closed solids may meet on a point or edge after a cut.
+            // Never accept a branched edge or broken vertex link within one shell.
+            var shells = FaceFans.shells(ts);
+            if (shells.size() < 2) throw failure;
+            for (var shell : shells) checkShell(shell);
+        }
+        Topology.intersections(ts);
     }
 
     public static void quad(List<Tri> ts, V a, V b, V c, V d) {
