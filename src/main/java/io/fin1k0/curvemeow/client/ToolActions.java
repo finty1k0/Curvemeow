@@ -98,6 +98,7 @@ final class ToolActions {
         }
         if (session.hasWork()) throw new Problem("tool.unfinished");
         session.beginBox(aimed());
+        editor.say(tr("hud.corner_position", session.firstCorner.toShortString()));
     }
 
     private static void finishBox(BlockPos first, BlockPos second) {

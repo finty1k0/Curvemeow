@@ -29,6 +29,7 @@ public final class EditorOverlay {
     private static final EditSession session = Editor.INSTANCE.session;
 
     private static final SurfaceGrid GRID = new SurfaceGrid();
+    private static final int GRID_COLOR = 0x80e0e0e0;
 
     static String xyz(V p) {
         return String.format(Locale.ROOT, "%.4f  %.4f  %.4f", p.x(), p.y(), p.z());
@@ -162,12 +163,12 @@ public final class EditorOverlay {
             var pose = e.getPoseStack().last();
             if (session.firstCorner != null) {
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-                box(pose, out, offset, V.ONE, 0xf076beff);
                 if (session.hover != null && !session.hover.equals(base)) {
                     V other = Cells.v(session.hover).minus(eye);
                     previewBox(pose, out, offset, other);
                     box(pose, out, other, V.ONE, 0xeaffcc63);
                 }
+                box(pose, out, offset, V.ONE, 0xf076beff);
                 draw(out);
                 return;
             }
@@ -196,7 +197,7 @@ public final class EditorOverlay {
                                     out,
                                     origin.plus(edge.a()).mul(.9997),
                                     origin.plus(edge.b()).mul(.9997),
-                                    0xdd7ae7cf);
+                                    GRID_COLOR);
                     }
                 draw(out);
                 RenderSystem.disableDepthTest();
@@ -283,7 +284,7 @@ public final class EditorOverlay {
                     out,
                     offset.plus(edge.a()).mul(.9997),
                     offset.plus(edge.b()).mul(.9997),
-                    0xb679eaff);
+                    GRID_COLOR);
     }
 
     private static void previewBox(PoseStack.Pose pose, VertexConsumer out, V first, V other) {
