@@ -94,13 +94,7 @@ public final class EditorOverlay {
                                 : tr("hud.pick", label(GLFW_KEY_TAB)));
             } else if (kind != null) lines.add(tr("tool.ready"));
         }
-        lines.add(
-                session.pending == null
-                        ? tr(
-                                "tool.more",
-                                Tool.PANEL.getTranslatedKeyMessage().getString(),
-                                label(GLFW_KEY_Z))
-                        : tr("hud.wait"));
+        lines.add(session.pending == null ? tr("tool.more", label(GLFW_KEY_Z)) : tr("hud.wait"));
         int y = 8;
         for (String line : lines) {
             gui.fill(6, y - 2, 16 + session.mc.font.width(line), y + 10, 0xb0111b25);
