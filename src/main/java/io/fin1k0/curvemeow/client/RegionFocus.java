@@ -15,10 +15,10 @@ import java.util.*;
 
 /** Tool hover is transient. Only a proposal actually drawn under the crosshair may be sent. */
 final class RegionFocus {
-    private final Editor editor;
+    private final PreviewBuilder previews;
     private final EditSession session;
     private List<Face> faces = List.of();
-    private boolean across, adding;
+    private boolean adding;
     private Wire.Target target;
     private List<Preview> options = List.of();
     private final List<RegionPicker.Part> parts = new ArrayList<>();
@@ -26,9 +26,9 @@ final class RegionFocus {
     private RuntimeException error;
     private Preview shown;
 
-    RegionFocus(Editor editor) {
-        this.editor = editor;
-        this.session = editor.session;
+    RegionFocus(EditSession session, PreviewBuilder previews) {
+        this.session = session;
+        this.previews = previews;
     }
 
     private ToolKind tool() {
@@ -65,19 +65,15 @@ final class RegionFocus {
 
     private void prepare(boolean add) {
         var draft = session.draft;
-        var next = new ArrayList<>(draft.faces);
-        if (draft.active != null) next.add(draft.active);
-        if (adding == add
-                && target == session.original
-                && across == draft.multi()
-                && faces.equals(next)) return;
+        var next = new ArrayList<>(draft.faces());
+        if (draft.active() != null) next.add(draft.active());
+        if (adding == add && target == session.original() && faces.equals(next)) return;
         clear();
         adding = add;
-        target = session.original;
+        target = session.original();
         faces = List.copyOf(next);
-        across = draft.multi();
         try {
-            options = editor.previews.regions(faces, add);
+            options = previews.regions(faces, add);
             for (int i = 0; i < options.size(); i++)
                 for (var item : options.get(i).meshes().entrySet())
                     parts.add(new RegionPicker.Part(i, Cells.v(item.getKey()), item.getValue()));
@@ -90,7 +86,12 @@ final class RegionFocus {
     private int pick(Camera camera) {
         Vec3 start = camera.getPosition();
         V eye = Cells.v(start);
-        V ray = editor.vec(camera.getLookVector()).mul(12);
+        V ray =
+                new V(
+                                camera.getLookVector().x(),
+                                camera.getLookVector().y(),
+                                camera.getLookVector().z())
+                        .mul(12);
         // Vanilla picking stops at the player's normal reach. Trace the entire edit ray
         // from the same camera used for the overlay, including in third person.
         var block =
@@ -104,8 +105,8 @@ final class RegionFocus {
         boolean blocked = block.getType() == HitResult.Type.BLOCK;
         if (!adding
                 && (!blocked
-                        || (session.volume != null
-                                ? !session.volume.box.contains(block.getBlockPos())
+                        || (session.volume() != null
+                                ? !session.volume().box.contains(block.getBlockPos())
                                 : !options.get(0).meshes().containsKey(block.getBlockPos()))))
             return -1;
         // A proposed addition can be entirely in air, before the first world hit.
@@ -122,15 +123,16 @@ final class RegionFocus {
 
     private Preview update(Camera camera) {
         var draft = session.draft;
-        if (session.target == null
+        if (session.target() == null
                 || !held()
                 || session.mc.screen != null
-                || session.pending != null
-                || draft.active == null && (draft.faces.isEmpty() || !draft.points.isEmpty())) {
+                || session.pending() != null
+                || draft.active() == null
+                        && (draft.faces().isEmpty() || !draft.points().isEmpty())) {
             clear();
             return null;
         }
-        if (session.volume != null && !session.volume.current(session.mc.level)) {
+        if (session.volume() != null && !session.volume().current(session.mc.level)) {
             clear();
             error = new Problem("edit.volume_stale");
             return null;
@@ -144,49 +146,49 @@ final class RegionFocus {
     }
 
     Preview render(Camera camera) {
-        if (session.pending != null
+        if (session.pending() != null
                 || !held()
-                || session.draft.faces.isEmpty() && session.draft.active == null) {
-            if (session.pending == null && session.preview == shown && adding && options.size() > 1)
-                session.cancelPreview();
+                || session.draft.faces().isEmpty() && session.draft.active() == null) {
+            if (session.pending() == null
+                    && session.preview() == shown
+                    && adding
+                    && options.size() > 1) session.cancelPreview();
             clear();
-            return session.preview;
+            return session.preview();
         }
         var hovered = update(camera);
-        if (session.preview != null && session.preview != hovered) session.cancelPreview();
+        if (session.preview() != null && session.preview() != hovered) session.cancelPreview();
         if (adding && options.size() == 1) {
             shown = null;
-            return session.preview;
+            return session.preview();
         }
         shown = hovered;
         return shown;
     }
 
-    void use(boolean cycle) {
-        if (session.pending != null) throw new Problem("hud.wait");
+    boolean use(boolean cycle) {
+        if (session.pending() != null) throw new Problem("hud.wait");
         var draft = session.draft;
-        if (draft.active == null && !draft.points.isEmpty()) throw new Problem("draft.finish");
-        if (session.target == null || draft.active == null && draft.faces.isEmpty())
+        if (draft.active() == null && !draft.points().isEmpty()) throw new Problem("draft.finish");
+        if (session.target() == null || draft.active() == null && draft.faces().isEmpty())
             throw new Problem("tool.draw");
         var displayed = shown;
         var proposal = update(session.mc.gameRenderer.getMainCamera());
         if (error != null) throw error;
         if (proposal == null || proposal != displayed && (!adding || options.size() > 1))
             throw new Problem(adding ? "tool.aim_add" : "tool.aim_cut");
-        if (adding) {
-            if (draft.active != null) draft.select();
-            draft.mode = io.fin1k0.curvemeow.editor.Draft.Mode.ADD;
-        }
+        draft.setAdding(adding);
+        if (adding && draft.active() != null) draft.select();
         if (cycle && options.size() > 1) {
             session.cancelPreview();
             selected = (selected + 1) % options.size();
-            return;
+            return false;
         }
-        if (adding && (session.preview != proposal || cycle)) {
-            session.preview = proposal;
-            return;
+        if (adding && (session.preview() != proposal || cycle)) {
+            session.propose(proposal);
+            return false;
         }
-        session.preview = proposal;
-        editor.send(false);
+        session.propose(proposal);
+        return true;
     }
 }

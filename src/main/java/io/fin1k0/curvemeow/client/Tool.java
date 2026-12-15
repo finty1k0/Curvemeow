@@ -46,7 +46,7 @@ public final class Tool {
 
     @SubscribeEvent
     public static void mouse(InputEvent.MouseButton.Pre e) {
-        if (session.enabled
+        if (session.enabled()
                 && GridControls.input(
                         InputConstants.Type.MOUSE.getOrCreate(e.getButton()),
                         e.getAction(),

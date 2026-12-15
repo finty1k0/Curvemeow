@@ -19,8 +19,8 @@ final class GridControls {
             new IKeyConflictContext() {
                 public boolean isActive() {
                     var s = Editor.INSTANCE.session;
-                    return s.enabled
-                            && s.target != null
+                    return s.enabled()
+                            && s.target() != null
                             && s.mc.screen == null
                             && s.mc.player != null
                             && s.mc.player.isCreative()
@@ -71,11 +71,11 @@ final class GridControls {
     private static void change(boolean show, boolean reverse) {
         var editor = Editor.INSTANCE;
         var s = editor.session;
-        if (s.pending != null) return;
+        if (s.pending() != null) return;
         if (show) ClientConfig.GRID_VISIBLE.set(!ClientConfig.GRID_VISIBLE.get());
         else {
             s.draft.changeGrid(reverse ? -1 : 1);
-            ClientConfig.GRID_RESOLUTION.set(s.draft.grid);
+            ClientConfig.GRID_RESOLUTION.set(s.draft.grid());
             editor.tick();
         }
         ClientConfig.SPEC.save();

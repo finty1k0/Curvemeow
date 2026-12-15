@@ -9,8 +9,8 @@ public final class EditorInput {
     private static final EditSession session = editor.session;
 
     private static boolean key(int key, int action, int mods) {
-        if (!session.enabled || session.mc.screen != null || action == GLFW_RELEASE) return false;
-        if (session.firstCorner != null) {
+        if (!session.enabled() || session.mc.screen != null || action == GLFW_RELEASE) return false;
+        if (session.firstCorner() != null) {
             if (key != GLFW_KEY_ESCAPE) return false;
             session.stop();
             return true;
@@ -21,26 +21,26 @@ public final class EditorInput {
             return true;
         }
         if (editor.focus.held()
-                && (session.draft.active != null || !session.draft.faces.isEmpty())
+                && (session.draft.active() != null || !session.draft.faces().isEmpty())
                 && (key == GLFW_KEY_TAB || key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER)) {
-            if (action == GLFW_PRESS) editor.attempt(() -> editor.focus.use(key == GLFW_KEY_TAB));
+            if (action == GLFW_PRESS) editor.attempt(() -> editor.useRegion(key == GLFW_KEY_TAB));
             return true;
         }
         Runnable fn =
                 switch (key) {
                     case GLFW_KEY_ESCAPE ->
                             () -> {
-                                if (session.draft.locked() || session.draft.node >= 0)
+                                if (session.draft.locked() || session.draft.node() >= 0)
                                     session.draft.unlock();
-                                else if (session.preview != null) session.cancelPreview();
-                                else if (session.target != null) session.reset();
+                                else if (session.preview() != null) session.cancelPreview();
+                                else if (session.target() != null) session.reset();
                                 else session.stop();
                             };
                     case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> () -> editor.send(false);
                     case GLFW_KEY_TAB -> editor.previews::cycle;
                     case GLFW_KEY_BACKSPACE ->
                             () -> {
-                                if (session.preview != null) session.cancelPreview();
+                                if (session.preview() != null) session.cancelPreview();
                                 else session.draft.back();
                             };
                     case GLFW_KEY_N -> session.draft::selectNode;
@@ -53,7 +53,7 @@ public final class EditorInput {
                 };
         if (fn == null) return false;
         if (action == GLFW_REPEAT && !(key >= GLFW_KEY_RIGHT && key <= GLFW_KEY_UP)) return true;
-        if (session.preview != null
+        if (session.preview() != null
                 && key != GLFW_KEY_TAB
                 && key != GLFW_KEY_ENTER
                 && key != GLFW_KEY_KP_ENTER
@@ -64,7 +64,7 @@ public final class EditorInput {
     }
 
     public static boolean intercept(int key, int scan, int action, int mods) {
-        if (!session.enabled || session.mc.screen != null) return false;
+        if (!session.enabled() || session.mc.screen != null) return false;
         if (key != GLFW_KEY_ESCAPE
                 && GridControls.input(InputConstants.getKey(key, scan), action, mods)) return true;
         return key(EditorKeys.action(key, scan), action, mods);

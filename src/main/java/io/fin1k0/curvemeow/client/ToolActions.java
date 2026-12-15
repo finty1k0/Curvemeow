@@ -21,20 +21,20 @@ final class ToolActions {
     private static final EditSession session = editor.session;
 
     static void use(ToolKind tool, boolean shift) {
-        if (session.pending != null) throw new Problem("hud.wait");
-        if (session.firstCorner != null && tool != ToolKind.SELECT)
+        if (session.pending() != null) throw new Problem("hud.wait");
+        if (session.firstCorner() != null && tool != ToolKind.SELECT)
             throw new Problem("hud.first_corner");
         switch (tool) {
             case SELECT -> select(shift);
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
             case ERASE -> erase();
-            case CUT, ADD -> editor.focus.use(shift);
+            case CUT, ADD -> editor.useRegion(shift);
             case TEMPLATE -> template(shift);
         }
     }
 
     private static void template(boolean save) {
-        if (session.volume != null) throw new Problem("tool.volume_template");
+        if (session.volume() != null) throw new Problem("tool.volume_template");
         var mc = session.mc;
         var stack = mc.player.getMainHandItem();
         var reference = TemplateData.reference(mc.player);
@@ -76,20 +76,22 @@ final class ToolActions {
     }
 
     private static void select(boolean resize) {
-        if (session.firstCorner != null) {
-            finishBox(session.firstCorner, aimed());
+        if (session.firstCorner() != null) {
+            finishBox(session.firstCorner(), aimed());
             return;
         }
         var pos = hit();
-        if (session.target != null) {
+        if (session.target() != null) {
             if (resize && pos != null) {
                 if (session.hasWork()) throw new Problem("tool.unfinished");
-                finishBox(session.volume == null ? session.target : session.volume.first, aimed());
+                finishBox(
+                        session.volume() == null ? session.target() : session.volume().first,
+                        aimed());
                 return;
             }
             if (pos == null
-                    || session.target.equals(pos)
-                    || session.volume != null && session.volume.box.contains(pos)) {
+                    || session.target().equals(pos)
+                    || session.volume() != null && session.volume().box.contains(pos)) {
                 session.stop();
                 editor.say(tr("tool.exited"));
                 return;
@@ -97,7 +99,7 @@ final class ToolActions {
         }
         if (session.hasWork()) throw new Problem("tool.unfinished");
         session.beginBox(aimed());
-        editor.say(tr("hud.corner_position", session.firstCorner.toShortString()));
+        editor.say(tr("hud.corner_position", session.firstCorner().toShortString()));
     }
 
     private static void finishBox(BlockPos first, BlockPos second) {
@@ -118,19 +120,18 @@ final class ToolActions {
     }
 
     private static void draw(int corners) {
-        if (session.preview != null) throw new Problem("tool.back");
-        if (session.target == null) session.select(aimed());
+        if (session.preview() != null) throw new Problem("tool.back");
+        if (session.target() == null) session.select(aimed());
         Draft draft = session.draft;
-        if (draft.corners != corners && !draft.points.isEmpty()) throw new Problem("draft.finish");
-        draft.corners = corners;
+        draft.pen(corners);
         editor.tick();
         editor.right();
     }
 
     private static void erase() {
-        if (session.target == null) throw new Problem("tool.no_face");
+        if (session.target() == null) throw new Problem("tool.no_face");
         var camera = session.mc.gameRenderer.getMainCamera();
-        V origin = Cells.v(camera.getPosition()).minus(Cells.v(session.target));
+        V origin = Cells.v(camera.getPosition()).minus(Cells.v(session.target()));
         session.draft.erase(origin, editor.vec(camera.getLookVector()).mul(32));
         session.cancelPreview();
         editor.say(tr("tool.erased"));

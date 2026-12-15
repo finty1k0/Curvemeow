@@ -29,7 +29,7 @@ final class PointMarkers {
 
     static void render(
             Draft draft, V offset, PoseStack.Pose pose, BufferBuilder out, float projectionY) {
-        if (draft.cursor == null && draft.points.isEmpty() && draft.active == null) return;
+        if (draft.cursor() == null && draft.points().isEmpty() && draft.active() == null) return;
         var markers = new PointMarkers(pose, out, projectionY);
         float previous = RenderSystem.getShaderLineWidth();
         try {
@@ -40,11 +40,11 @@ final class PointMarkers {
                 RenderSystem.lineWidth(markers.size);
                 out.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
             }
-            if (draft.active != null)
-                for (int i = draft.corners; i < draft.active.nodes().size(); i++)
-                    markers.draw(offset.plus(draft.active.point(i)), 0xffffbf58);
-            for (V p : draft.points) markers.draw(offset.plus(p), 0xff67dfff);
-            if (draft.cursor != null) markers.draw(offset.plus(draft.cursor), 0xffff6347);
+            if (draft.active() != null)
+                for (int i = draft.corners(); i < draft.active().nodes().size(); i++)
+                    markers.draw(offset.plus(draft.active().point(i)), 0xffffbf58);
+            for (V p : draft.points()) markers.draw(offset.plus(p), 0xff67dfff);
+            if (draft.cursor() != null) markers.draw(offset.plus(draft.cursor()), 0xffff6347);
             var data = out.endOrDiscardIfEmpty();
             if (data != null) BufferUploader.drawWithShader(data);
         } finally {

@@ -9,31 +9,90 @@ import java.util.*;
  * A draft is relative to the first selected cell. A completed face stays editable until accepted.
  */
 public final class Draft {
-    public enum Mode {
-        CUT,
-        ADD,
-        SHEET
-    }
-
     public static final List<Integer> RESOLUTIONS = List.of(2, 4, 8, 16);
     public static final int DEFAULT_GRID = 4;
-    public Mode mode = Mode.CUT;
-    public int corners = 4, grid = DEFAULT_GRID, node = -1;
-    public boolean curved, project, across;
-    public V cursor;
-    public V extent = V.ONE;
-    public List<V> axes;
-    public final List<Face> faces = new ArrayList<>();
-    public final List<V> points = new ArrayList<>();
-    public Face active;
+    private int corners = 4, grid = DEFAULT_GRID, node = -1;
+    private boolean curved, adding;
+    private V cursor;
+    private V extent = V.ONE;
+    private List<V> axes;
+    private final List<Face> faces = new ArrayList<>();
+    private final List<V> points = new ArrayList<>();
+    private final List<Face> visibleFaces = Collections.unmodifiableList(faces);
+    private final List<V> visiblePoints = Collections.unmodifiableList(points);
+    private Face active;
+
+    public List<Face> faces() {
+        return visibleFaces;
+    }
+
+    public List<V> points() {
+        return visiblePoints;
+    }
+
+    public int corners() {
+        return corners;
+    }
+
+    public int grid() {
+        return grid;
+    }
+
+    public int node() {
+        return node;
+    }
+
+    public boolean curved() {
+        return curved;
+    }
+
+    public boolean adding() {
+        return adding;
+    }
+
+    public V cursor() {
+        return cursor;
+    }
+
+    public V extent() {
+        return extent;
+    }
+
+    public List<V> axes() {
+        return axes;
+    }
+
+    public Face active() {
+        return active;
+    }
+
+    public void setAdding(boolean value) {
+        adding = value;
+    }
+
+    public void setGrid(int value) {
+        if (!RESOLUTIONS.contains(value)) throw new IllegalArgumentException("Invalid grid");
+        grid = value;
+    }
+
+    public void setExtent(V size) {
+        if (!faces.isEmpty() || !points.isEmpty()) throw new Problem("tool.unfinished");
+        extent = size;
+    }
+
+    public void aim(V point) {
+        cursor = point;
+    }
+
+    public void pen(int count) {
+        if (count != 3 && count != 4) throw new Problem("geometry.nodes");
+        if (count != corners && !points.isEmpty()) throw new Problem("draft.finish");
+        corners = count;
+    }
 
     // Moving a new face's midpoint may also edit earlier faces. Remember their
     // immutable values only for the additions that actually touched shared edges.
     private final Map<Integer, List<Face>> sharedBefore = new HashMap<>();
-
-    public boolean multi() {
-        return across;
-    }
 
     public boolean locked() {
         return axes != null;
@@ -41,6 +100,7 @@ public final class Draft {
 
     public void clear() {
         faces.clear();
+        adding = false;
         sharedBefore.clear();
         points.clear();
         active = null;
@@ -72,9 +132,9 @@ public final class Draft {
 
     public void move(int axis, int sign, List<V> directions) {
         if (cursor == null) return;
-        if (axes == null) axes = directions;
+        if (axes == null) axes = List.copyOf(directions);
         V next = cursor.plus(axes.get(axis).mul((double) sign / grid)).snap();
-        if (!multi()) next = next.max(V.ZERO).min(extent);
+        next = next.max(V.ZERO).min(extent);
         if (next.len() > 20) throw new Problem("draft.range");
         if (node >= 0) {
             if (node < corners * 2) {
@@ -102,8 +162,7 @@ public final class Draft {
 
     public void select() {
         if (active != null) {
-            if (faces.size() >= 64 || multi() && !faces.isEmpty())
-                throw new Problem("draft.preview");
+            if (faces.size() >= 64) throw new Problem("draft.preview");
             faces.add(active);
             active = null;
             points.clear();

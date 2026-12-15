@@ -17,36 +17,100 @@ import java.util.*;
 final class EditSession {
     final Draft draft = new Draft();
     final Minecraft mc = Minecraft.getInstance();
-    boolean enabled, pinned, saving;
-    BlockPos target, hover;
-    // A first corner is not yet an editable target.
-    BlockPos firstCorner;
-    Wire.Target original;
-    List<Surgery.Choice> choices = List.of();
-    int selected = -1;
-    UUID pending;
-    net.minecraft.client.multiplayer.ClientLevel editingLevel;
-    Map<BlockPos, Form> old = Map.of();
-    Preview preview;
-    VolumeDraft volume;
+    private boolean enabled, pinned, saving;
+    private BlockPos target, hover, firstCorner;
+    private Wire.Target original;
+    private UUID pending;
+    private net.minecraft.client.multiplayer.ClientLevel editingLevel;
+    private Preview preview;
+    private VolumeDraft volume;
+    private int cycleIndex = -1;
+
+    boolean enabled() {
+        return enabled;
+    }
+
+    boolean pinned() {
+        return pinned;
+    }
+
+    BlockPos target() {
+        return target;
+    }
+
+    BlockPos hover() {
+        return hover;
+    }
+
+    BlockPos firstCorner() {
+        return firstCorner;
+    }
+
+    Wire.Target original() {
+        return original;
+    }
+
+    UUID pending() {
+        return pending;
+    }
+
+    Preview preview() {
+        return preview;
+    }
+
+    VolumeDraft volume() {
+        return volume;
+    }
+
+    void hover(BlockPos pos) {
+        hover = pos;
+    }
+
+    boolean ready() {
+        if (!enabled) return false;
+        if (mc.player == null || !mc.player.isCreative() || editingLevel != mc.level) {
+            stop();
+            return false;
+        }
+        return mc.screen == null && preview == null && pending == null;
+    }
+
+    void submit(Wire.Request request) {
+        if (pending != null) throw new Problem("hud.wait");
+        Wire.send(request);
+        enabled = true;
+        editingLevel = mc.level;
+        saving = request.action() == Action.SAVE_TEMPLATE;
+        pending = request.id();
+    }
+
+    void propose(Preview next) {
+        if (pending != null) throw new Problem("hud.wait");
+        preview = Objects.requireNonNull(next);
+        cycleIndex = -1;
+    }
+
+    void cycle(List<Preview> choices) {
+        int index = (cycleIndex + 1) % choices.size();
+        propose(choices.get(index));
+        cycleIndex = index;
+    }
 
     void reset() {
         draft.clear();
         volume = null;
-        draft.extent = V.ONE;
+        draft.setExtent(V.ONE);
         firstCorner = null;
         target = null;
         pinned = false;
         original = null;
-        old = Map.of();
         cancelPreview();
-        draft.cursor = null;
+        draft.aim(null);
     }
 
     void cancelPreview() {
         preview = null;
-        choices = List.of();
-        selected = -1;
+        cycleIndex = -1;
     }
 
     void stop() {
@@ -61,7 +125,9 @@ final class EditSession {
     BlockPos lock() {
         if (target == null) {
             if (hover == null) throw new Problem("draft.aim");
-            draft.grid = ClientConfig.GRID_RESOLUTION.get();
+            draft.setGrid(ClientConfig.GRID_RESOLUTION.get());
+            enabled = true;
+            editingLevel = mc.level;
             target = hover;
             original = Wire.Target.at(mc.level, target);
         }
@@ -95,9 +161,9 @@ final class EditSession {
 
     boolean hasWork() {
         return preview != null
-                || draft.active != null
-                || !draft.points.isEmpty()
-                || !draft.faces.isEmpty();
+                || draft.active() != null
+                || !draft.points().isEmpty()
+                || !draft.faces().isEmpty();
     }
 
     void beginBox(BlockPos pos) {
@@ -112,7 +178,7 @@ final class EditSession {
         firstCorner = null;
         enabled = true;
         editingLevel = mc.level;
-        draft.grid = ClientConfig.GRID_RESOLUTION.get();
+        draft.setGrid(ClientConfig.GRID_RESOLUTION.get());
         hover = pos;
         target = pos;
         original = Wire.Target.at(mc.level, pos);
@@ -123,14 +189,6 @@ final class EditSession {
         reset();
         select(next.box.min());
         volume = next;
-        draft.extent = volume.box.size();
-        draft.across = false;
-        draft.mode = Draft.Mode.CUT;
-    }
-
-    void toggleAcross() {
-        if (hasWork()) throw new Problem("panel.empty");
-        draft.across = !draft.across;
-        if (draft.across) draft.curved = true;
+        draft.setExtent(volume.box.size());
     }
 }

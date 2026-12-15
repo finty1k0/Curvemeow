@@ -8,7 +8,6 @@ import static org.lwjgl.glfw.GLFW.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 
-import io.fin1k0.curvemeow.editor.Draft;
 import io.fin1k0.curvemeow.editor.SurfaceGrid;
 import io.fin1k0.curvemeow.forge.Cells;
 import io.fin1k0.curvemeow.forge.ClientConfig;
@@ -41,13 +40,13 @@ public final class EditorOverlay {
 
     @SubscribeEvent
     public static void hud(RenderGuiEvent.Post e) {
-        if (!session.enabled || session.mc.screen != null || session.mc.options.hideGui) return;
+        if (!session.enabled() || session.mc.screen != null || session.mc.options.hideGui) return;
         var gui = e.getGuiGraphics();
         var lines = new ArrayList<String>();
-        if (session.firstCorner != null) {
-            lines.add(tr("hud.corner_position", session.firstCorner.toShortString()));
-            if (session.hover != null) {
-                V d = Cells.v(session.hover).minus(Cells.v(session.firstCorner));
+        if (session.firstCorner() != null) {
+            lines.add(tr("hud.corner_position", session.firstCorner().toShortString()));
+            if (session.hover() != null) {
+                V d = Cells.v(session.hover()).minus(Cells.v(session.firstCorner()));
                 int x = 1 + (int) Math.abs(d.x()),
                         y = 1 + (int) Math.abs(d.y()),
                         z = 1 + (int) Math.abs(d.z());
@@ -58,24 +57,21 @@ public final class EditorOverlay {
             drawHud(gui, lines);
             return;
         }
-        if (session.target == null) return;
+        if (session.target() == null) return;
         var kind = ToolKind.of(session.mc.player.getMainHandItem());
         var draft = session.draft;
         var focus = Editor.INSTANCE.focus;
-        var preview = session.preview != null ? session.preview : focus.shown();
-        var mode =
-                modeName(
-                        kind == ToolKind.CUT
-                                ? Draft.Mode.CUT
-                                : kind == ToolKind.ADD ? Draft.Mode.ADD : draft.mode);
+        var preview = session.preview() != null ? session.preview() : focus.shown();
+        boolean adding = kind == ToolKind.ADD || kind != ToolKind.CUT && draft.adding();
+        String mode = tr(adding ? "mode.add" : "mode.cut");
         lines.add(
-                session.target.toShortString()
+                session.target().toShortString()
                         + "    "
-                        + tr("panel.grid", draft.grid)
+                        + tr("hud.grid", draft.grid())
                         + "    "
-                        + (draft.multi() ? tr("hud.multi", mode) : mode));
-        if (session.volume != null) {
-            var box = session.volume.box;
+                        + mode);
+        if (session.volume() != null) {
+            var box = session.volume().box;
             V size = box.size();
             lines.add(
                     tr(
@@ -83,8 +79,8 @@ public final class EditorOverlay {
                             (int) size.x(),
                             (int) size.y(),
                             (int) size.z(),
-                            session.volume.versions.size()));
-            if (!session.volume.current(session.mc.level)) lines.add(tr("edit.volume_stale"));
+                            session.volume().versions.size()));
+            if (!session.volume().current(session.mc.level)) lines.add(tr("edit.volume_stale"));
         }
         if (kind == ToolKind.SELECT) {
             lines.add(tr("hud.second_corner"));
@@ -97,46 +93,46 @@ public final class EditorOverlay {
             else if (kind == ToolKind.ADD && !preview.removal())
                 lines.add(
                         tr(
-                                session.preview == preview
+                                session.preview() == preview
                                         ? "tool.confirm"
                                         : focus.manual() ? "tool.manual_add" : "tool.live_add"));
             else lines.add(tr("hud.preview", label(GLFW_KEY_TAB), label(GLFW_KEY_ENTER)));
         } else if ((kind == ToolKind.CUT || kind == ToolKind.ADD)
-                && (!draft.faces.isEmpty() || draft.active != null)) {
+                && (!draft.faces().isEmpty() || draft.active() != null)) {
             lines.add(tr(kind == ToolKind.ADD ? "tool.aim_add" : "tool.aim_cut"));
         } else {
             if (kind == ToolKind.TRIANGLE || kind == ToolKind.QUAD) {
                 int corners =
-                        draft.points.isEmpty()
+                        draft.points().isEmpty()
                                 ? (kind == ToolKind.TRIANGLE ? 3 : 4)
-                                : draft.corners;
+                                : draft.corners();
                 lines.add(
                         (corners == 3 ? "TRI" : "QUAD")
-                                + (draft.curved ? (corners == 3 ? 6 : 9) : corners)
+                                + (draft.curved() ? (corners == 3 ? 6 : 9) : corners)
                                 + "    "
-                                + (draft.cursor == null ? "—" : xyz(draft.cursor)));
+                                + (draft.cursor() == null ? "—" : xyz(draft.cursor())));
                 String lockLabel =
                         session.draft.locked()
                                 ? tr(
                                         "hud.lock",
-                                        axis(session.draft.axes.get(0)),
-                                        axis(session.draft.axes.get(1)),
-                                        axis(session.draft.axes.get(2)))
+                                        axis(session.draft.axes().get(0)),
+                                        axis(session.draft.axes().get(1)),
+                                        axis(session.draft.axes().get(2)))
                                 : tr("hud.free");
                 lines.add(
                         tr(
                                 "hud.points",
                                 lockLabel,
-                                session.draft.faces.size(),
-                                session.draft.points.size(),
+                                session.draft.faces().size(),
+                                session.draft.points().size(),
                                 corners));
                 lines.add(
-                        session.draft.active != null
+                        session.draft.active() != null
                                 ? tr("hud.node", label(GLFW_KEY_N), label(GLFW_KEY_C))
                                 : tr("hud.pick", label(GLFW_KEY_TAB)));
             } else if (kind != null) lines.add(tr("tool.ready"));
         }
-        lines.add(session.pending == null ? tr("tool.more", label(GLFW_KEY_Z)) : tr("hud.wait"));
+        lines.add(session.pending() == null ? tr("tool.more", label(GLFW_KEY_Z)) : tr("hud.wait"));
         drawHud(gui, lines);
     }
 
@@ -151,12 +147,12 @@ public final class EditorOverlay {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent e) {
-        if (!session.enabled
+        if (!session.enabled()
                 || e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         var focus = Editor.INSTANCE.focus;
         var preview = focus.render(e.getCamera());
         boolean live = preview != null && preview == focus.shown();
-        var base = session.firstCorner != null ? session.firstCorner : session.target;
+        var base = session.firstCorner() != null ? session.firstCorner() : session.target();
         if (base == null) return;
         V eye = Cells.v(e.getCamera().getPosition()), offset = Cells.v(base).minus(eye);
         BufferBuilder out = Tesselator.getInstance().getBuilder();
@@ -168,10 +164,10 @@ public final class EditorOverlay {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         try {
             var pose = e.getPoseStack().last();
-            if (session.firstCorner != null) {
+            if (session.firstCorner() != null) {
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-                if (session.hover != null && !session.hover.equals(base)) {
-                    V other = Cells.v(session.hover).minus(eye);
+                if (session.hover() != null && !session.hover().equals(base)) {
+                    V other = Cells.v(session.hover()).minus(eye);
                     previewBox(pose, out, offset, other);
                     box(pose, out, other, V.ONE, 0xeaffcc63);
                 }
@@ -182,14 +178,14 @@ public final class EditorOverlay {
             if (preview == null && ClientConfig.GRID_VISIBLE.get()) {
                 RenderSystem.enableDepthTest();
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-                if (session.volume == null)
+                if (session.volume() == null)
                     grid(
                             pose,
                             out,
                             offset,
-                            GRID.lines(session.current().shape().mesh(), session.draft.grid));
+                            GRID.lines(session.current().shape().mesh(), session.draft.grid()));
                 else
-                    for (var target : session.volume.versions) {
+                    for (var target : session.volume().versions) {
                         var p = target.pos();
                         if (session.mc.level.getBlockState(p).isAir()) continue;
                         Mesh mesh =
@@ -197,7 +193,11 @@ public final class EditorOverlay {
                                         .shape()
                                         .mesh();
                         V origin = Cells.v(p).minus(eye);
-                        grid(pose, out, origin, session.volume.grid(p, mesh, session.draft.grid));
+                        grid(
+                                pose,
+                                out,
+                                origin,
+                                session.volume().grid(p, mesh, session.draft.grid()));
                         for (var edge : Outline.features(mesh))
                             line(
                                     pose,
@@ -210,20 +210,20 @@ public final class EditorOverlay {
                 RenderSystem.disableDepthTest();
             }
             out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-            V extent = session.draft.extent;
-            box(pose, out, offset, extent, session.volume == null ? 0x997adbf5 : 0xec64ecce);
-            var first = session.volume == null ? base : session.volume.first;
+            V extent = session.draft.extent();
+            box(pose, out, offset, extent, session.volume() == null ? 0x997adbf5 : 0xec64ecce);
+            var first = session.volume() == null ? base : session.volume().first;
             V anchor = Cells.v(first).minus(eye);
-            if (session.volume != null) {
+            if (session.volume() != null) {
                 box(pose, out, anchor, V.ONE, 0xb576beff);
-                box(pose, out, Cells.v(session.volume.second).minus(eye), V.ONE, 0xcaffcc63);
+                box(pose, out, Cells.v(session.volume().second).minus(eye), V.ONE, 0xcaffcc63);
             }
             if (ToolKind.of(session.mc.player.getMainHandItem()) == ToolKind.SELECT
-                    && session.hover != null
-                    && !session.hover.equals(first)
+                    && session.hover() != null
+                    && !session.hover().equals(first)
                     && !session.hasWork()
                     && session.mc.options.keyShift.isDown()) {
-                previewBox(pose, out, anchor, Cells.v(session.hover).minus(eye));
+                previewBox(pose, out, anchor, Cells.v(session.hover()).minus(eye));
             }
             if (preview != null) {
                 if (live && !focus.throughSurface()) RenderSystem.enableDepthTest();
@@ -241,11 +241,11 @@ public final class EditorOverlay {
                                                 color);
                                 });
             } else {
-                for (Face f : session.draft.faces) wire(f, offset, pose, out);
-                if (session.draft.active != null) wire(session.draft.active, offset, pose, out);
+                for (Face f : session.draft.faces()) wire(f, offset, pose, out);
+                if (session.draft.active() != null) wire(session.draft.active(), offset, pose, out);
                 V prev = null;
-                for (V p : session.draft.points) {
-                    if (prev != null && session.draft.active == null)
+                for (V p : session.draft.points()) {
+                    if (prev != null && session.draft.active() == null)
                         line(pose, out, offset.plus(prev), offset.plus(p), 0xff67dfff);
                     prev = p;
                 }
