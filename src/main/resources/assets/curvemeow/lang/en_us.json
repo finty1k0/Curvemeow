@@ -280,5 +280,9 @@
   "curvemeow.tool.hint": "Template name",
   "curvemeow.geometry.partition": "Could not close the solid along a block boundary.",
   "curvemeow.geometry.partition_limit": "Grid split exceeds the block or triangle limit.",
-  "curvemeow.edit.empty_volume": "The selection contains no solid blocks."
+  "curvemeow.edit.empty_volume": "The selection contains no solid blocks.",
+  "curvemeow.edit.volume_size": "Select 2–128 blocks with a diagonal of at most 20 blocks.",
+  "curvemeow.edit.volume_group": "This selection includes a grouped block. Ungroup it before editing.",
+  "curvemeow.edit.outside_volume": "Keep all points and curves inside the selection.",
+  "curvemeow.edit.volume_undo": "Select the last edited volume to undo it."
 }

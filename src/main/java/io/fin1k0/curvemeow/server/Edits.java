@@ -65,6 +65,9 @@ public final class Edits {
         Reply reply;
         try {
             check(player.isCreative() && dim(l).equals(r.dimension()), "edit.mode");
+            if (r.action() == Action.VOLUME_CUT
+                    || r.action() == Action.VOLUME_ADD
+                    || r.action() == Action.VOLUME_UNDO) return VolumeEdits.execute(player, r);
             UndoHistory undo = history.computeIfAbsent(player, k -> new UndoHistory());
             boolean back = r.action() == Action.UNDO;
             if (r.action() == Action.UNKNOWN) throw new Problem("edit.unknown");

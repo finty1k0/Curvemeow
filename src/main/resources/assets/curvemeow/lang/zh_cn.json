@@ -280,5 +280,9 @@
   "curvemeow.tool.hint": "模板名称",
   "curvemeow.geometry.partition": "无法在方块边界封闭实体。",
   "curvemeow.geometry.partition_limit": "分格超出方块或三角面数量上限。",
-  "curvemeow.edit.empty_volume": "选区内没有实体方块。"
+  "curvemeow.edit.empty_volume": "选区内没有实体方块。",
+  "curvemeow.edit.volume_size": "请选择 2–128 格，对角线不超过 20 格。",
+  "curvemeow.edit.volume_group": "选区包含已分组方块，请先解除分组。",
+  "curvemeow.edit.outside_volume": "所有点和曲面都必须在选区内。",
+  "curvemeow.edit.volume_undo": "请选中上一次编辑的范围后再撤销。"
 }

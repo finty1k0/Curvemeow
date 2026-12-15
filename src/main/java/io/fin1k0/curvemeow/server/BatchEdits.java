@@ -197,6 +197,12 @@ public final class BatchEdits {
         return plan.after.size();
     }
 
+    int undoSelection(ServerPlayer player, Set<BlockPos> positions) {
+        if (history.isEmpty() || !history.peek().reverse.before.keySet().equals(positions))
+            throw new io.fin1k0.curvemeow.diagnostic.Problem("edit.volume_undo");
+        return undo(player);
+    }
+
     public int undo(ServerPlayer player) {
         require(!history.isEmpty(), "No world commit in this session");
         var last = history.peek();

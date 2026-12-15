@@ -11,6 +11,9 @@ public enum Action {
     BATCH_ADD("batchAdd"),
     SPLIT("split"),
     REBUILD("rebuild"),
+    VOLUME_CUT("volumeCut"),
+    VOLUME_ADD("volumeAdd"),
+    VOLUME_UNDO("volumeUndo"),
     UNDO("undo"),
     UNKNOWN("");
 
