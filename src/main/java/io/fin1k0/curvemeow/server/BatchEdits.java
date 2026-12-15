@@ -164,7 +164,7 @@ public final class BatchEdits {
         if (d.equals(Design.CUBE)) return 0;
         String text = Mpd.template(d, !d.history().isEmpty());
         // Validate bindings, histories and the exact representation that will be sent to clients.
-        require(Mpd.read(text).design().equals(d), "Design does not round-trip");
+        require(Mpd.read(text).design().sameContent(d), "Design does not round-trip");
         return text.length();
     }
 
