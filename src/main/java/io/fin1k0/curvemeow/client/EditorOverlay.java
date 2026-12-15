@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.*;
 
 import io.fin1k0.curvemeow.editor.Draft;
 import io.fin1k0.curvemeow.forge.Cells;
-import io.fin1k0.curvemeow.forge.ClientConfig;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.item.ToolKind;
 
@@ -159,7 +158,9 @@ public final class EditorOverlay {
                 }
             }
             draw(out);
-            if (preview == null) markers(offset, pose, out);
+            if (preview == null)
+                PointMarkers.render(
+                        session.draft, offset, pose, out, e.getProjectionMatrix().m11());
             else {
                 out.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
                 if (live) {
@@ -203,33 +204,6 @@ public final class EditorOverlay {
     private static void line(PoseStack.Pose pose, VertexConsumer out, V a, V b, int color) {
         vertex(pose, out, a, color);
         vertex(pose, out, b, color);
-    }
-
-    // Vanilla's line shader expands the segments in screen space. Keep this pass
-    // separate from the block outline and wireframe, which retain their fine lines.
-    private static void markers(V offset, PoseStack.Pose pose, BufferBuilder out) {
-        var draft = session.draft;
-        if (draft.cursor == null && draft.points.isEmpty() && draft.active == null) return;
-        float previous = RenderSystem.getShaderLineWidth();
-        try {
-            RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
-            RenderSystem.lineWidth(ClientConfig.MARKER_WIDTH.get());
-            out.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
-            if (draft.active != null)
-                for (int i = draft.corners; i < draft.active.nodes().size(); i++)
-                    mark(offset.plus(draft.active.point(i)), pose, out, 0xffffbf58);
-            for (V p : draft.points) mark(offset.plus(p), pose, out, 0xff67dfff);
-            if (draft.cursor != null) mark(offset.plus(draft.cursor), pose, out, 0xffff6347);
-            draw(out);
-        } finally {
-            RenderSystem.lineWidth(previous);
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        }
-    }
-
-    private static void mark(V p, PoseStack.Pose pose, VertexConsumer out, int color) {
-        for (V axis : V.AXES)
-            Outline.line(pose, out, p.minus(axis.mul(.045)), p.plus(axis.mul(.045)), color);
     }
 
     static void wire(Face f, V offset, PoseStack.Pose pose, VertexConsumer out) {
