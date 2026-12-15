@@ -277,5 +277,7 @@
   "curvemeow.tool.confirm_name": "确定",
   "curvemeow.tool.steps": "切补步骤 · %s",
   "curvemeow.tool.replace_hint": "确认后替换「%s」",
-  "curvemeow.tool.hint": "模板名称"
+  "curvemeow.tool.hint": "模板名称",
+  "curvemeow.geometry.partition": "无法在方块边界封闭实体。",
+  "curvemeow.geometry.partition_limit": "分格超出方块或三角面数量上限。"
 }
