@@ -27,6 +27,12 @@ public final class Hull {
             return new Box(lo.min(b.lo), hi.max(b.hi));
         }
 
+        public boolean contains(Box other) {
+            for (int i = 0; i < 3; i++)
+                if (other.lo.get(i) < lo.get(i) || other.hi.get(i) > hi.get(i)) return false;
+            return true;
+        }
+
         public boolean touches(Box b) {
             for (int i = 0; i < 3; i++)
                 if (lo.get(i) > b.hi.get(i) + EPS || hi.get(i) < b.lo.get(i) - EPS) return false;

@@ -5,19 +5,54 @@ import static io.fin1k0.curvemeow.collision.Hull.*;
 import io.fin1k0.curvemeow.geometry.V;
 
 import java.util.List;
+import java.util.function.Function;
 
-public record Motion(List<Obstacle> meshes, List<Box> boxes) {
+/** Collision candidates are cached for one entity move, including its step attempts. */
+public final class Motion {
+    public record Candidates(List<Obstacle> meshes, List<Box> boxes) {}
+
+    private final Function<Box, Candidates> collect;
+    private Box coverage;
+    private Candidates cached;
+
+    public Motion(List<Obstacle> meshes, List<Box> boxes) {
+        this(null, new Candidates(meshes, boxes), null);
+    }
+
+    public Motion(Box coverage, Candidates initial, Function<Box, Candidates> collect) {
+        this.coverage = coverage;
+        this.cached = initial;
+        this.collect = collect;
+    }
+
+    private Candidates along(Box b, V d) {
+        if (collect != null) {
+            Box path = b.union(b.move(d));
+            if (!coverage.contains(path)) {
+                // Sliding against a tilted face can even turn vertical travel into lateral travel.
+                // Only reuse a query when it covers the actual segment, including both endpoints.
+                V pad = V.ONE.mul(.001);
+                Box next = new Box(path.lo().minus(pad), path.hi().plus(pad));
+                cached = collect.apply(next);
+                coverage = next;
+            }
+        }
+        return cached;
+    }
+
     public record Obstacle(V origin, Hull hull) {}
 
     private Hit sweep(Box b, V d) {
         Hit first = null;
-        for (Obstacle o : meshes) first = earlier(first, o.hull.sweep(b.move(o.origin.mul(-1)), d));
-        for (Box target : boxes) first = earlier(first, Hull.againstBox(b, d, target));
+        Candidates candidates = along(b, d);
+        for (Obstacle o : candidates.meshes)
+            first = earlier(first, o.hull.sweep(b.move(o.origin.mul(-1)), d));
+        for (Box target : candidates.boxes) first = earlier(first, Hull.againstBox(b, d, target));
         return first;
     }
 
     public boolean canStep(Box b, V wanted) {
-        for (Obstacle o : meshes) {
+        for (Obstacle o : along(b, wanted).meshes) {
             Hit hit = o.hull.sweep(b.move(o.origin.mul(-1)), wanted);
             if (hit != null && hit.normal().y() > EPS && hit.normal().y() < Math.sqrt(.5) - EPS)
                 return false;

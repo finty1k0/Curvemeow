@@ -19,26 +19,30 @@ public final class Physics {
 
     public static Vec3 collide(Entity e, Vec3 move) {
         Level l = e.level();
-        AABB body = e.getBoundingBox(),
-                area =
-                        body.expandTowards(move)
-                                .inflate(
-                                        .001,
-                                        Math.max(
-                                                .61, e.getStepHeight() + move.horizontalDistance()),
-                                        .001);
-        var obstacles = Cells.of(l).near(area);
+        AABB body = e.getBoundingBox();
+        double step = e.getStepHeight(), travel = move.horizontalDistance();
+        AABB direct = body.expandTowards(move).inflate(.001, Math.max(.61, step + travel), .001);
+        // Cover every horizontal direction for ordinary walking. Bound the extra margin
+        // for long moves: the solver can always request another sweep along the actual path.
+        double margin = Math.min(1, travel) + .001;
+        AABB area = direct.minmax(body.inflate(margin, 0, margin));
+        var cells = Cells.of(l);
+        var obstacles = cells.near(area);
         if (obstacles.isEmpty()) return null;
-        List<Hull.Box> fixed = new ArrayList<>();
-        for (VoxelShape s : l.getCollisions(e, area))
-            s.toAabbs().forEach(a -> fixed.add(Cells.box(a)));
-        var border = l.getWorldBorder();
-        if (border.isInsideCloseToBorder(e, area))
-            border.getCollisionShape().toAabbs().forEach(a -> fixed.add(Cells.box(a)));
-        Motion scene = new Motion(obstacles, fixed);
+        // A mesh beside, but outside, the original path must not replace vanilla movement.
+        if (obstacles.stream()
+                .noneMatch(o -> direct.intersects(new AABB(WorldQueries.pos(o.origin())))))
+            return null;
+        Motion scene =
+                new Motion(
+                        Cells.box(area),
+                        collect(e, area, obstacles),
+                        path -> {
+                            AABB redirected = new AABB(Cells.mc(path.lo()), Cells.mc(path.hi()));
+                            return collect(e, redirected, cells.near(redirected));
+                        });
         var box = Cells.box(body);
         V wanted = Cells.v(move), result = scene.move(box, wanted, e.onGround());
-        double step = e.getStepHeight();
         if (step > 0
                 && e.onGround()
                 && move.y <= 0
@@ -52,5 +56,16 @@ public final class Physics {
                 result = up.plus(across).plus(down);
         }
         return Cells.mc(result);
+    }
+
+    private static Motion.Candidates collect(Entity e, AABB area, List<Motion.Obstacle> obstacles) {
+        Level l = e.level();
+        List<Hull.Box> fixed = new ArrayList<>();
+        for (VoxelShape s : l.getCollisions(e, area))
+            s.toAabbs().forEach(a -> fixed.add(Cells.box(a)));
+        var border = l.getWorldBorder();
+        if (border.isInsideCloseToBorder(e, area))
+            border.getCollisionShape().toAabbs().forEach(a -> fixed.add(Cells.box(a)));
+        return new Motion.Candidates(obstacles, fixed);
     }
 }
