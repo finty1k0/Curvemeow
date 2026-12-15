@@ -3,6 +3,7 @@ package io.fin1k0.curvemeow.server;
 import static io.fin1k0.curvemeow.forge.WorldQueries.*;
 import static io.fin1k0.curvemeow.sync.Wire.*;
 
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.forge.Cells;
 import io.fin1k0.curvemeow.forge.WorldStorage;
 import io.fin1k0.curvemeow.geometry.*;
@@ -24,7 +25,7 @@ public final class WorldSync {
     private static Update update(ServerLevel l, BlockPos p) {
         var c = Cells.of(l).at(p);
         return new Update(
-                Target.at(l, p),
+                CellVersion.at(l, p),
                 c == null ? "" : Mpd.template(c.design(), !c.design().history().isEmpty()));
     }
 

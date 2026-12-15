@@ -13,7 +13,7 @@ import java.util.*;
 public final class Physics {
     public static boolean occupied(Level l, AABB a) {
         for (var o : Cells.of(l).near(a))
-            if (o.hull().overlaps(Cells.box(a).move(o.origin().mul(-1)))) return true;
+            if (o.hull().overlaps(Coordinates.box(a).move(o.origin().mul(-1)))) return true;
         return false;
     }
 
@@ -35,14 +35,15 @@ public final class Physics {
             return null;
         Motion scene =
                 new Motion(
-                        Cells.box(area),
+                        Coordinates.box(area),
                         collect(e, area, obstacles),
                         path -> {
-                            AABB redirected = new AABB(Cells.mc(path.lo()), Cells.mc(path.hi()));
+                            AABB redirected =
+                                    new AABB(Coordinates.mc(path.lo()), Coordinates.mc(path.hi()));
                             return collect(e, redirected, cells.near(redirected));
                         });
-        var box = Cells.box(body);
-        V wanted = Cells.v(move), result = scene.move(box, wanted, e.onGround());
+        var box = Coordinates.box(body);
+        V wanted = Coordinates.v(move), result = scene.move(box, wanted, e.onGround());
         if (step > 0
                 && e.onGround()
                 && move.y <= 0
@@ -55,17 +56,17 @@ public final class Physics {
             if (Math.hypot(across.x(), across.z()) > Math.hypot(result.x(), result.z()) + 1e-7)
                 result = up.plus(across).plus(down);
         }
-        return Cells.mc(result);
+        return Coordinates.mc(result);
     }
 
     private static Motion.Candidates collect(Entity e, AABB area, List<Motion.Obstacle> obstacles) {
         Level l = e.level();
         List<Hull.Box> fixed = new ArrayList<>();
         for (VoxelShape s : l.getCollisions(e, area))
-            s.toAabbs().forEach(a -> fixed.add(Cells.box(a)));
+            s.toAabbs().forEach(a -> fixed.add(Coordinates.box(a)));
         var border = l.getWorldBorder();
         if (border.isInsideCloseToBorder(e, area))
-            border.getCollisionShape().toAabbs().forEach(a -> fixed.add(Cells.box(a)));
+            border.getCollisionShape().toAabbs().forEach(a -> fixed.add(Coordinates.box(a)));
         return new Motion.Candidates(obstacles, fixed);
     }
 }

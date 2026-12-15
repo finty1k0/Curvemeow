@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.client;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.forge.ClientConfig;
 import io.fin1k0.curvemeow.forge.WorldQueries;
 import io.fin1k0.curvemeow.geometry.*;
@@ -19,7 +20,7 @@ final class EditSession {
     final Minecraft mc = Minecraft.getInstance();
     private boolean enabled, pinned, saving;
     private BlockPos target, hover, firstCorner;
-    private Wire.Target original;
+    private CellVersion original;
     private UUID pending;
     private net.minecraft.client.multiplayer.ClientLevel editingLevel;
     private Preview preview;
@@ -46,7 +47,7 @@ final class EditSession {
         return firstCorner;
     }
 
-    Wire.Target original() {
+    CellVersion original() {
         return original;
     }
 
@@ -129,7 +130,7 @@ final class EditSession {
             enabled = true;
             editingLevel = mc.level;
             target = hover;
-            original = Wire.Target.at(mc.level, target);
+            original = CellVersion.at(mc.level, target);
         }
         return target;
     }
@@ -154,7 +155,7 @@ final class EditSession {
             reset();
             if (keep != null && mc.level != null) select(keep);
         } else if (target != null && r.status() == Wire.Status.CONFLICT) {
-            original = Wire.Target.at(mc.level, target);
+            original = CellVersion.at(mc.level, target);
             cancelPreview();
         }
     }
@@ -181,7 +182,7 @@ final class EditSession {
         draft.setGrid(ClientConfig.GRID_RESOLUTION.get());
         hover = pos;
         target = pos;
-        original = Wire.Target.at(mc.level, pos);
+        original = CellVersion.at(mc.level, pos);
         pinned = true;
     }
 

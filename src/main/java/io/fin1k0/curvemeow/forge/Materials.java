@@ -1,0 +1,37 @@
+package io.fin1k0.curvemeow.forge;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+
+public final class Materials {
+    private Materials() {}
+
+    private static final net.minecraft.tags.TagKey<Block> EXTRA =
+            net.minecraft.tags.BlockTags.create(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                            "curvemeow", "extra_materials"));
+
+    static boolean candidate(BlockState state) {
+        return state.is(Blocks.STONE) || state.is(Blocks.OAK_PLANKS) || state.is(EXTRA);
+    }
+
+    /** Stable, single-state opaque cubes only. The data pack tag is synchronized by Minecraft. */
+    public static boolean eligible(Block b) {
+        BlockState s = b.defaultBlockState();
+        return b.getStateDefinition().getPossibleStates().size() == 1
+                && !(b instanceof FallingBlock)
+                && !s.hasBlockEntity()
+                && s.getFluidState().isEmpty()
+                && s.canOcclude()
+                && s.getRenderShape() == RenderShape.MODEL
+                && s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    public static boolean allowed(Block b) {
+        return b == Blocks.STONE
+                || b == Blocks.OAK_PLANKS
+                || b.defaultBlockState().is(EXTRA) && eligible(b);
+    }
+}

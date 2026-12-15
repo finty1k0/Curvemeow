@@ -3,7 +3,6 @@ package io.fin1k0.curvemeow.forge;
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.modeling.Assembly;
-import io.fin1k0.curvemeow.sync.Wire;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -16,7 +15,7 @@ public record Selection(BlockPos min, BlockPos max) {
     public Selection {
         min = min.immutable();
         max = max.immutable();
-        V extent = Cells.v(max).minus(Cells.v(min)).plus(V.ONE);
+        V extent = Coordinates.v(max).minus(Coordinates.v(min)).plus(V.ONE);
         if (extent.x() < 1
                 || extent.y() < 1
                 || extent.z() < 1
@@ -26,12 +25,12 @@ public record Selection(BlockPos min, BlockPos max) {
     }
 
     public static Selection between(BlockPos a, BlockPos b) {
-        V x = Cells.v(a), y = Cells.v(b);
+        V x = Coordinates.v(a), y = Coordinates.v(b);
         return new Selection(WorldQueries.pos(x.min(y)), WorldQueries.pos(x.max(y)));
     }
 
     public V size() {
-        return Cells.v(max).minus(Cells.v(min)).plus(V.ONE);
+        return Coordinates.v(max).minus(Coordinates.v(min)).plus(V.ONE);
     }
 
     public boolean contains(BlockPos p) {
@@ -47,8 +46,8 @@ public record Selection(BlockPos min, BlockPos max) {
         return BlockPos.betweenClosedStream(min, max).map(BlockPos::immutable).toList();
     }
 
-    public List<Wire.Target> versions(Level level) {
-        return positions().stream().map(p -> Wire.Target.at(level, p)).toList();
+    public List<CellVersion> versions(Level level) {
+        return positions().stream().map(p -> CellVersion.at(level, p)).toList();
     }
 
     public Body read(Level level) {
@@ -59,9 +58,10 @@ public record Selection(BlockPos min, BlockPos max) {
                 throw new Problem("edit.missing");
             var state = level.getBlockState(p);
             if (state.is(Blocks.AIR)) continue;
-            if (!Cells.allowed(state.getBlock()))
+            if (!Materials.allowed(state.getBlock()))
                 throw new Problem("edit.material", p.toShortString());
-            cells.put(Cells.v(p.subtract(min)), WorldQueries.current(level, p).shape().mesh());
+            cells.put(
+                    Coordinates.v(p.subtract(min)), WorldQueries.current(level, p).shape().mesh());
         }
         return Assembly.join(size(), cells);
     }

@@ -3,7 +3,7 @@ package io.fin1k0.curvemeow.server;
 import static io.fin1k0.curvemeow.forge.WorldQueries.*;
 
 import io.fin1k0.curvemeow.forge.*;
-import io.fin1k0.curvemeow.sync.Wire.Target;
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.templates.*;
 import io.fin1k0.curvemeow.templates.Mpd.Group;
 
@@ -23,7 +23,7 @@ public final class BatchEdits {
             if (design == null) design = Design.CUBE;
             if (block.is(Blocks.AIR))
                 require(group == null && design.equals(Design.CUBE), "Air cannot carry metadata");
-            else require(Cells.allowed(block.getBlock()), "Unsupported material");
+            else require(Materials.allowed(block.getBlock()), "Unsupported material");
         }
 
         public State grouped(Group g) {
@@ -31,7 +31,12 @@ public final class BatchEdits {
         }
     }
 
-    public record Snapshot(State state, Target version) {}
+    public record Snapshot(State state, CellVersion stamp) {
+        @Deprecated
+        public io.fin1k0.curvemeow.sync.Wire.Target version() {
+            return io.fin1k0.curvemeow.sync.Wire.Target.from(stamp);
+        }
+    }
 
     public record Plan(
             String dimension,
@@ -67,10 +72,10 @@ public final class BatchEdits {
                 player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) < 144
                         && l.mayInteract(player, p),
                 "Restricted or beyond 12 blocks");
-        Target version = Target.at(l, p);
+        CellVersion version = CellVersion.at(l, p);
         require(version.epoch() != 0, "Chunk is not ready");
         var group = Cells.of(l).group(p);
-        var stored = WorldStorage.store(l).region(WorldStorage.region(l, p)).get(Cells.v(p));
+        var stored = WorldStorage.store(l).region(WorldStorage.region(l, p)).get(Coordinates.v(p));
         require(
                 stored == null
                         || stored.revision() == version.revision()
@@ -121,13 +126,14 @@ public final class BatchEdits {
     }
 
     static boolean blocked(ServerLevel l, BlockPos p, Design design) {
-        var hull = Cells.hull(design.shape().mesh());
+        var hull = HullCache.hull(design.shape().mesh());
         for (var e :
                 l.getEntities(
                         (net.minecraft.world.entity.Entity) null,
                         new AABB(p),
                         e -> e.isAlive() && !e.isSpectator() && !e.noPhysics))
-            if (hull.overlaps(Cells.box(e.getBoundingBox()).move(Cells.v(p).mul(-1)))) return true;
+            if (hull.overlaps(Coordinates.box(e.getBoundingBox()).move(Coordinates.v(p).mul(-1))))
+                return true;
         return false;
     }
 

@@ -29,7 +29,7 @@ public final class Cells {
                     block,
                     design,
                     revision,
-                    Cells.hull(design.shape().mesh()),
+                    HullCache.hull(design.shape().mesh()),
                     design.shape().mesh().solid()
                             ? (float) Math.min(1, design.shape().mesh().volume())
                             : 0f);
@@ -42,40 +42,6 @@ public final class Cells {
 
     private static final Map<Level, Cells> LEVELS =
             Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<Mesh, Hull> CACHE =
-            new LinkedHashMap<>(256, .75f, true) {
-                protected boolean removeEldestEntry(Map.Entry<Mesh, Hull> entry) {
-                    return size() > 256;
-                }
-            };
-
-    public static synchronized Hull hull(Mesh mesh) {
-        return CACHE.computeIfAbsent(mesh, Hull::new);
-    }
-
-    private static final net.minecraft.tags.TagKey<Block> EXTRA =
-            net.minecraft.tags.BlockTags.create(
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
-                            "curvemeow", "extra_materials"));
-
-    /** Stable, single-state opaque cubes only. The data pack tag is synchronized by Minecraft. */
-    public static boolean eligible(Block b) {
-        BlockState s = b.defaultBlockState();
-        return b.getStateDefinition().getPossibleStates().size() == 1
-                && !(b instanceof FallingBlock)
-                && !s.hasBlockEntity()
-                && s.getFluidState().isEmpty()
-                && s.canOcclude()
-                && s.getRenderShape() == RenderShape.MODEL
-                && s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-    }
-
-    public static boolean allowed(Block b) {
-        return b == Blocks.STONE
-                || b == Blocks.OAK_PLANKS
-                || b.defaultBlockState().is(EXTRA) && eligible(b);
-    }
-
     private final Map<Long, Map<BlockPos, Cell>> chunks = new ConcurrentHashMap<>();
 
     public static Cells of(Level l) {
@@ -95,8 +61,7 @@ public final class Cells {
     }
 
     public static Cell matching(BlockGetter level, BlockPos p, BlockState state) {
-        if (!state.is(Blocks.STONE) && !state.is(Blocks.OAK_PLANKS) && !state.is(EXTRA))
-            return null;
+        if (!Materials.candidate(state)) return null;
         Cell c = get(level, p);
         return c != null && c.block == state.getBlock() ? c : null;
     }
@@ -189,23 +154,23 @@ public final class Cells {
         m.forEach(
                 (p, c) -> {
                     if (c.hull.box() == null && a.intersects(new AABB(p)))
-                        found.add(new Motion.Obstacle(v(p), c.hull));
+                        found.add(new Motion.Obstacle(Coordinates.v(p), c.hull));
                 });
     }
 
+    // 0.5.x binary compatibility for installed add-ons.
+    @Deprecated
     public static V v(BlockPos p) {
-        return new V(p.getX(), p.getY(), p.getZ());
+        return Coordinates.v(p);
     }
 
+    @Deprecated
     public static V v(Vec3 p) {
-        return new V(p.x, p.y, p.z);
+        return Coordinates.v(p);
     }
 
-    public static Vec3 mc(V p) {
-        return new Vec3(p.x(), p.y(), p.z());
-    }
-
-    public static Hull.Box box(AABB b) {
-        return new Hull.Box(new V(b.minX, b.minY, b.minZ), new V(b.maxX, b.maxY, b.maxZ));
+    @Deprecated
+    public static boolean allowed(Block b) {
+        return Materials.allowed(b);
     }
 }

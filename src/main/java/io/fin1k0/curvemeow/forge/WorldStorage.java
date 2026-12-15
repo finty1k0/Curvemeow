@@ -67,7 +67,7 @@ public final class WorldStorage {
                 if (ChunkPos.asLong(p) != key) continue;
                 var b = chunk.getBlockState(p).getBlock();
                 var value = entry.getValue();
-                if (!Cells.allowed(b)
+                if (!Materials.allowed(b)
                         || !BuiltInRegistries.BLOCK.getKey(b).toString().equals(value.block())) {
                     LogUtils.getLogger()
                             .warn("CurveMeow skipped mismatched {} at {}", value.block(), p);
@@ -107,7 +107,7 @@ public final class WorldStorage {
                                                     ? io.fin1k0.curvemeow.templates.Design.CUBE
                                                     : c.design(),
                                             group);
-                    store.change(region(l, p), Cells.v(p), entry);
+                    store.change(region(l, p), Coordinates.v(p), entry);
                 });
     }
 

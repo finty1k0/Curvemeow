@@ -27,7 +27,7 @@ public interface LevelHooks extends LevelAccessor {
         var cell = Cells.matching(this, p, state);
         if (cell == null)
             return LevelAccessor.super.clipWithInteractionOverride(start, end, p, shape, state);
-        V s = Cells.v(start).minus(Cells.v(p)), d = Cells.v(end.subtract(start));
+        V s = Coordinates.v(start).minus(Coordinates.v(p)), d = Coordinates.v(end.subtract(start));
         double nearest = Double.POSITIVE_INFINITY;
         Tri hit = null;
         for (Tri t : cell.mesh().triangles()) {

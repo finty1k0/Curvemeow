@@ -3,6 +3,7 @@ package io.fin1k0.curvemeow.client;
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.SurfaceGrid;
 import io.fin1k0.curvemeow.forge.*;
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.modeling.BodyPartition;
 import io.fin1k0.curvemeow.sync.*;
@@ -16,7 +17,7 @@ import java.util.*;
 final class VolumeDraft {
     final Selection box;
     final BlockPos first, second;
-    final List<Wire.Target> versions;
+    final List<CellVersion> versions;
     private final Map<BlockPos, SurfaceGrid> grids = new HashMap<>();
     private Body base;
 
@@ -32,7 +33,7 @@ final class VolumeDraft {
     }
 
     boolean current(Level level) {
-        for (var t : versions) if (!Wire.Target.at(level, t.pos()).equals(t)) return false;
+        for (var t : versions) if (!CellVersion.at(level, t.pos()).equals(t)) return false;
         return true;
     }
 

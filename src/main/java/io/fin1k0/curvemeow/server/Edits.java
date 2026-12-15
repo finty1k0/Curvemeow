@@ -4,7 +4,9 @@ import static io.fin1k0.curvemeow.forge.WorldQueries.*;
 import static io.fin1k0.curvemeow.sync.Wire.*;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.Materials;
 import io.fin1k0.curvemeow.forge.Messages;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.item.TemplateData;
@@ -33,14 +35,14 @@ public final class Edits {
         if (!ok) throw new Problem(message, args);
     }
 
-    private static void verify(ServerPlayer player, Target t) {
+    private static void verify(ServerPlayer player, CellVersion t) {
         ServerLevel l = player.serverLevel();
         BlockPos p = t.pos();
         check(
                 l.hasChunkAt(p) && l.isInWorldBounds(p) && l.getWorldBorder().isWithinBounds(p),
                 "edit.bounds");
-        if (t.epoch() == 0 || !Target.at(l, p).equals(t)) throw new VersionConflict(p);
-        check(Cells.allowed(l.getBlockState(p).getBlock()), "edit.material", p.toShortString());
+        if (t.epoch() == 0 || !CellVersion.at(l, p).equals(t)) throw new VersionConflict(p);
+        check(Materials.allowed(l.getBlockState(p).getBlock()), "edit.material", p.toShortString());
         check(
                 l.mayInteract(player, p)
                         && player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) < 144,
@@ -72,9 +74,9 @@ public final class Edits {
             boolean back = r.action() == Action.UNDO;
             if (r.action() == Action.UNKNOWN) throw new Problem("edit.unknown");
             var last = back ? undo.latest(l) : null;
-            List<Target> versions = back ? last.versions() : r.targets();
+            List<CellVersion> versions = back ? last.versions() : r.targets();
             Set<BlockPos> expected = new HashSet<>();
-            for (Target t : versions) {
+            for (CellVersion t : versions) {
                 verify(player, t);
                 check(expected.add(t.pos()), "edit.duplicate");
             }

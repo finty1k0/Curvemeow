@@ -3,6 +3,7 @@ package io.fin1k0.curvemeow.client;
 import com.mojang.blaze3d.vertex.*;
 
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.Coordinates;
 import io.fin1k0.curvemeow.geometry.*;
 
 import net.minecraft.client.Minecraft;
@@ -44,7 +45,7 @@ public final class Outline {
         event.setCanceled(true);
         PoseStack stack = event.getPoseStack();
         var buffer = event.getMultiBufferSource().getBuffer(RenderType.lines());
-        V origin = Cells.v(p).minus(Cells.v(event.getCamera().getPosition()));
+        V origin = Coordinates.v(p).minus(Coordinates.v(event.getCamera().getPosition()));
         for (var e : features(cell.mesh()))
             line(stack.last(), buffer, origin.plus(e.a()), origin.plus(e.b()), 0x99102229);
     }

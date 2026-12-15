@@ -4,13 +4,14 @@ import static io.fin1k0.curvemeow.client.Labels.tr;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
-import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.CellVersion;
+import io.fin1k0.curvemeow.forge.Coordinates;
+import io.fin1k0.curvemeow.forge.Materials;
 import io.fin1k0.curvemeow.forge.WorldQueries;
 import io.fin1k0.curvemeow.geometry.V;
 import io.fin1k0.curvemeow.item.TemplateData;
 import io.fin1k0.curvemeow.item.ToolKind;
 import io.fin1k0.curvemeow.sync.Action;
-import io.fin1k0.curvemeow.sync.Wire;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.*;
@@ -46,7 +47,7 @@ final class ToolActions {
         }
         int steps = WorldQueries.current(mc.level, pos).history().size();
         if (steps == 0) throw new Problem("history.empty");
-        var target = Wire.Target.at(mc.level, pos);
+        var target = CellVersion.at(mc.level, pos);
         var level = mc.level;
         mc.setScreen(
                 new TemplateNameScreen(
@@ -70,7 +71,7 @@ final class ToolActions {
 
     private static BlockPos aimed() {
         var pos = hit();
-        if (pos == null || !Cells.allowed(session.mc.level.getBlockState(pos).getBlock()))
+        if (pos == null || !Materials.allowed(session.mc.level.getBlockState(pos).getBlock()))
             throw new Problem("draft.aim");
         return pos;
     }
@@ -131,8 +132,8 @@ final class ToolActions {
     private static void erase() {
         if (session.target() == null) throw new Problem("tool.no_face");
         var camera = session.mc.gameRenderer.getMainCamera();
-        V origin = Cells.v(camera.getPosition()).minus(Cells.v(session.target()));
-        session.draft.erase(origin, editor.vec(camera.getLookVector()).mul(32));
+        V origin = Coordinates.v(camera.getPosition()).minus(Coordinates.v(session.target()));
+        session.draft.erase(origin, Coordinates.v(camera.getLookVector()).mul(32));
         session.cancelPreview();
         editor.say(tr("tool.erased"));
     }

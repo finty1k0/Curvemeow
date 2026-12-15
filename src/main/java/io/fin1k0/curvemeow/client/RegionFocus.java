@@ -2,10 +2,10 @@ package io.fin1k0.curvemeow.client;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.RegionPicker;
-import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.CellVersion;
+import io.fin1k0.curvemeow.forge.Coordinates;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.item.ToolKind;
-import io.fin1k0.curvemeow.sync.Wire;
 
 import net.minecraft.client.Camera;
 import net.minecraft.world.level.ClipContext;
@@ -19,7 +19,7 @@ final class RegionFocus {
     private final EditSession session;
     private List<Face> faces = List.of();
     private boolean adding;
-    private Wire.Target target;
+    private CellVersion target;
     private List<Preview> options = List.of();
     private final List<RegionPicker.Part> parts = new ArrayList<>();
     private int nearest = -1, selected = -1;
@@ -76,7 +76,9 @@ final class RegionFocus {
             options = previews.regions(faces, add);
             for (int i = 0; i < options.size(); i++)
                 for (var item : options.get(i).meshes().entrySet())
-                    parts.add(new RegionPicker.Part(i, Cells.v(item.getKey()), item.getValue()));
+                    parts.add(
+                            new RegionPicker.Part(
+                                    i, Coordinates.v(item.getKey()), item.getValue()));
         } catch (IllegalArgumentException ex) {
             // A partially constructed patch may not close yet. Report it only on use.
             error = ex;
@@ -85,20 +87,15 @@ final class RegionFocus {
 
     private int pick(Camera camera) {
         Vec3 start = camera.getPosition();
-        V eye = Cells.v(start);
-        V ray =
-                new V(
-                                camera.getLookVector().x(),
-                                camera.getLookVector().y(),
-                                camera.getLookVector().z())
-                        .mul(12);
+        V eye = Coordinates.v(start);
+        V ray = Coordinates.v(camera.getLookVector()).mul(12);
         // Vanilla picking stops at the player's normal reach. Trace the entire edit ray
         // from the same camera used for the overlay, including in third person.
         var block =
                 session.mc.level.clip(
                         new ClipContext(
                                 start,
-                                start.add(Cells.mc(ray)),
+                                start.add(Coordinates.mc(ray)),
                                 ClipContext.Block.OUTLINE,
                                 ClipContext.Fluid.NONE,
                                 session.mc.player));

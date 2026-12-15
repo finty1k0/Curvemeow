@@ -4,6 +4,7 @@ import static io.fin1k0.curvemeow.forge.WorldQueries.*;
 import static io.fin1k0.curvemeow.sync.Wire.*;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.sync.*;
 import io.fin1k0.curvemeow.templates.*;
@@ -17,8 +18,8 @@ import java.util.*;
 final class UndoHistory {
     record Undo(
             String dimension,
-            List<Target> versions,
-            List<Target> before,
+            List<CellVersion> versions,
+            List<CellVersion> before,
             Map<BlockPos, Design> previous) {}
 
     private final Deque<Undo> stack = new ArrayDeque<>();
@@ -30,12 +31,16 @@ final class UndoHistory {
     }
 
     void committed(
-            ServerLevel l, boolean back, List<Target> versions, Map<BlockPos, Design> previous) {
+            ServerLevel l,
+            boolean back,
+            List<CellVersion> versions,
+            Map<BlockPos, Design> previous) {
         if (back) {
             // Only rebase predecessors that still reference the exact version just restored.
             var restored = stack.pop();
-            Map<Target, Target> rewrite = new HashMap<>();
-            for (Target old : restored.before()) rewrite.put(old, Target.at(l, old.pos()));
+            Map<CellVersion, CellVersion> rewrite = new HashMap<>();
+            for (CellVersion old : restored.before())
+                rewrite.put(old, CellVersion.at(l, old.pos()));
             var rebased = new ArrayDeque<Undo>();
             for (var earlier : stack) {
                 var valid =
@@ -52,7 +57,7 @@ final class UndoHistory {
             stack.push(
                     new Undo(
                             dim(l),
-                            previous.keySet().stream().map(p -> Target.at(l, p)).toList(),
+                            previous.keySet().stream().map(p -> CellVersion.at(l, p)).toList(),
                             versions,
                             previous));
             if (stack.size() > 32) stack.removeLast();

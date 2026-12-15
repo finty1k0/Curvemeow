@@ -1,5 +1,6 @@
 package io.fin1k0.curvemeow.client;
 
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.sync.*;
 
@@ -12,7 +13,7 @@ import java.util.*;
 record Preview(
         Action action,
         String payload,
-        List<Wire.Target> versions,
+        List<CellVersion> versions,
         Map<BlockPos, Mesh> meshes,
         boolean removal,
         Component label) {

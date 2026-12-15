@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.server;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.forge.*;
+import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.modeling.BodyPartition;
 import io.fin1k0.curvemeow.sync.*;
@@ -22,14 +23,14 @@ final class VolumeEdits {
         if (targets.size() < 2) throw new Problem("edit.targets");
         var selection = new Selection(targets.get(0).pos(), targets.get(targets.size() - 1).pos());
         var positions = selection.positions();
-        if (!positions.equals(targets.stream().map(Wire.Target::pos).toList()))
+        if (!positions.equals(targets.stream().map(CellVersion::pos).toList()))
             throw new Problem("edit.targets");
         var before = new LinkedHashMap<BlockPos, BatchEdits.Snapshot>();
         BlockState fill = null;
         for (var t : targets) {
             var p = t.pos();
             var snap = BatchEdits.read(player, p);
-            if (!snap.version().equals(t))
+            if (!snap.stamp().equals(t))
                 return new Wire.Reply(
                         request.id(),
                         request.dimension(),

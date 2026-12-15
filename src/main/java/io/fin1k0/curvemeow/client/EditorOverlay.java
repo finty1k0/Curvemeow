@@ -9,8 +9,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 
 import io.fin1k0.curvemeow.editor.SurfaceGrid;
-import io.fin1k0.curvemeow.forge.Cells;
 import io.fin1k0.curvemeow.forge.ClientConfig;
+import io.fin1k0.curvemeow.forge.Coordinates;
 import io.fin1k0.curvemeow.geometry.*;
 import io.fin1k0.curvemeow.item.ToolKind;
 
@@ -46,7 +46,7 @@ public final class EditorOverlay {
         if (session.firstCorner() != null) {
             lines.add(tr("hud.corner_position", session.firstCorner().toShortString()));
             if (session.hover() != null) {
-                V d = Cells.v(session.hover()).minus(Cells.v(session.firstCorner()));
+                V d = Coordinates.v(session.hover()).minus(Coordinates.v(session.firstCorner()));
                 int x = 1 + (int) Math.abs(d.x()),
                         y = 1 + (int) Math.abs(d.y()),
                         z = 1 + (int) Math.abs(d.z());
@@ -154,7 +154,7 @@ public final class EditorOverlay {
         boolean live = preview != null && preview == focus.shown();
         var base = session.firstCorner() != null ? session.firstCorner() : session.target();
         if (base == null) return;
-        V eye = Cells.v(e.getCamera().getPosition()), offset = Cells.v(base).minus(eye);
+        V eye = Coordinates.v(e.getCamera().getPosition()), offset = Coordinates.v(base).minus(eye);
         BufferBuilder out = Tesselator.getInstance().getBuilder();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -167,7 +167,7 @@ public final class EditorOverlay {
             if (session.firstCorner() != null) {
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
                 if (session.hover() != null && !session.hover().equals(base)) {
-                    V other = Cells.v(session.hover()).minus(eye);
+                    V other = Coordinates.v(session.hover()).minus(eye);
                     previewBox(pose, out, offset, other);
                     box(pose, out, other, V.ONE, 0xeaffcc63);
                 }
@@ -192,7 +192,7 @@ public final class EditorOverlay {
                                 io.fin1k0.curvemeow.forge.WorldQueries.current(session.mc.level, p)
                                         .shape()
                                         .mesh();
-                        V origin = Cells.v(p).minus(eye);
+                        V origin = Coordinates.v(p).minus(eye);
                         grid(
                                 pose,
                                 out,
@@ -213,17 +213,22 @@ public final class EditorOverlay {
             V extent = session.draft.extent();
             box(pose, out, offset, extent, session.volume() == null ? 0x997adbf5 : 0xec64ecce);
             var first = session.volume() == null ? base : session.volume().first;
-            V anchor = Cells.v(first).minus(eye);
+            V anchor = Coordinates.v(first).minus(eye);
             if (session.volume() != null) {
                 box(pose, out, anchor, V.ONE, 0xb576beff);
-                box(pose, out, Cells.v(session.volume().second).minus(eye), V.ONE, 0xcaffcc63);
+                box(
+                        pose,
+                        out,
+                        Coordinates.v(session.volume().second).minus(eye),
+                        V.ONE,
+                        0xcaffcc63);
             }
             if (ToolKind.of(session.mc.player.getMainHandItem()) == ToolKind.SELECT
                     && session.hover() != null
                     && !session.hover().equals(first)
                     && !session.hasWork()
                     && session.mc.options.keyShift.isDown()) {
-                previewBox(pose, out, anchor, Cells.v(session.hover()).minus(eye));
+                previewBox(pose, out, anchor, Coordinates.v(session.hover()).minus(eye));
             }
             if (preview != null) {
                 if (live && !focus.throughSurface()) RenderSystem.enableDepthTest();
@@ -231,7 +236,7 @@ public final class EditorOverlay {
                 preview.meshes()
                         .forEach(
                                 (p, m) -> {
-                                    V origin = Cells.v(p).minus(eye);
+                                    V origin = Coordinates.v(p).minus(eye);
                                     for (var edge : Outline.features(m))
                                         line(
                                                 pose,
@@ -267,7 +272,7 @@ public final class EditorOverlay {
                 preview.meshes()
                         .forEach(
                                 (p, m) -> {
-                                    V origin = Cells.v(p).minus(eye);
+                                    V origin = Coordinates.v(p).minus(eye);
                                     for (Tri t : m.triangles())
                                         for (V v : t.points())
                                             vertex(pose, out, origin.plus(v), fill);

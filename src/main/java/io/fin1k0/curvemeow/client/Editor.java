@@ -6,7 +6,9 @@ import static org.lwjgl.glfw.GLFW.*;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
 import io.fin1k0.curvemeow.editor.Draft;
-import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.CellVersion;
+import io.fin1k0.curvemeow.forge.Coordinates;
+import io.fin1k0.curvemeow.forge.Materials;
 import io.fin1k0.curvemeow.forge.Messages;
 import io.fin1k0.curvemeow.forge.WorldQueries;
 import io.fin1k0.curvemeow.geometry.*;
@@ -15,8 +17,6 @@ import io.fin1k0.curvemeow.sync.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.*;
-
-import org.joml.Vector3f;
 
 import java.util.*;
 
@@ -47,7 +47,7 @@ final class Editor {
         if (session.mc.hitResult instanceof BlockHitResult hit
                 && hit.getType() == HitResult.Type.BLOCK) {
             BlockPos p = hit.getBlockPos();
-            if (Cells.allowed(session.mc.level.getBlockState(p).getBlock())) session.hover(p);
+            if (Materials.allowed(session.mc.level.getBlockState(p).getBlock())) session.hover(p);
             if (session.firstCorner() != null
                     || session.draft.locked()
                     || session.draft.node() >= 0
@@ -56,11 +56,11 @@ final class Editor {
                     && (session.target() == null
                             || session.volume() != null && session.volume().box.contains(p)
                             || session.target().equals(p))) {
-                V origin = Cells.v(p),
+                V origin = Coordinates.v(p),
                         eye =
-                                Cells.v(session.mc.gameRenderer.getMainCamera().getPosition())
+                                Coordinates.v(session.mc.gameRenderer.getMainCamera().getPosition())
                                         .minus(origin);
-                V point = Cells.v(hit.getLocation()).minus(origin);
+                V point = Coordinates.v(hit.getLocation()).minus(origin);
                 double radius = 16 * point.minus(eye).len() / session.mc.getWindow().getHeight();
                 V snap =
                         Draft.snap(
@@ -75,7 +75,7 @@ final class Editor {
                                 ? null
                                 : snap.plus(origin)
                                         .minus(
-                                                Cells.v(
+                                                Coordinates.v(
                                                         session.target() == null
                                                                 ? p
                                                                 : session.target())));
@@ -90,7 +90,7 @@ final class Editor {
     private V boxCursor() {
         var camera = session.mc.gameRenderer.getMainCamera();
         Vec3 start = camera.getPosition(),
-                end = start.add(Cells.mc(vec(camera.getLookVector()).mul(12)));
+                end = start.add(Coordinates.mc(Coordinates.v(camera.getLookVector()).mul(12)));
         var box = session.volume().box;
         var hit =
                 new AABB(
@@ -102,13 +102,9 @@ final class Editor {
                         && session.mc.hitResult.getType() != HitResult.Type.MISS
                         && start.distanceToSqr(session.mc.hitResult.getLocation()) + 1e-6
                                 < start.distanceToSqr(hit.get())) return null;
-        V p = Cells.v(hit.get()).minus(Cells.v(box.min()));
+        V p = Coordinates.v(hit.get()).minus(Coordinates.v(box.min()));
         int g = session.draft.grid();
         return p.mul(g).plus(V.ONE.mul(.5)).floor().mul(1.0 / g).max(V.ZERO).min(box.size());
-    }
-
-    static V vec(Vector3f v) {
-        return new V(v.x(), v.y(), v.z());
     }
 
     void move(int axis, int sign) {
@@ -118,9 +114,9 @@ final class Editor {
                 axis,
                 sign,
                 Draft.directions(
-                        vec(cam.getLeftVector()).mul(-1),
-                        vec(cam.getUpVector()),
-                        vec(cam.getLookVector())));
+                        Coordinates.v(cam.getLeftVector()).mul(-1),
+                        Coordinates.v(cam.getUpVector()),
+                        Coordinates.v(cam.getLookVector())));
     }
 
     void right() {
@@ -133,10 +129,10 @@ final class Editor {
 
     void direct(BlockPos target, Action action, String payload) {
         if (session.hasWork()) throw new Problem("tool.unfinished");
-        direct(Wire.Target.at(session.mc.level, target), action, payload);
+        direct(CellVersion.at(session.mc.level, target), action, payload);
     }
 
-    void direct(Wire.Target target, Action action, String payload) {
+    void direct(CellVersion target, Action action, String payload) {
         if (session.pending() != null) throw new Problem("hud.wait");
         session.submit(
                 new Wire.Request(

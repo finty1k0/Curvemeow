@@ -1,6 +1,7 @@
 package io.fin1k0.curvemeow.client;
 
 import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.Materials;
 import io.fin1k0.curvemeow.geometry.*;
 
 import net.minecraft.client.renderer.RenderType;
@@ -37,7 +38,7 @@ public final class CarvedModel extends BakedModelWrapper<BakedModel> {
     @SubscribeEvent
     public static void bake(ModelEvent.ModifyBakingResult event) {
         for (Block b : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
-            if (!Cells.eligible(b)) continue;
+            if (!Materials.eligible(b)) continue;
             var key =
                     net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(
                             b.defaultBlockState());

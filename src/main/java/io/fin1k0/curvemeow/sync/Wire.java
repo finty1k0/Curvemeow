@@ -1,10 +1,9 @@
 package io.fin1k0.curvemeow.sync;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
-import io.fin1k0.curvemeow.forge.Cells;
+import io.fin1k0.curvemeow.forge.CellVersion;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,21 +19,22 @@ import java.util.zip.*;
 
 /** Reliable ordered Forge connection. At most one in-progress message per direction per peer. */
 public final class Wire {
+    /** Binary compatibility for old clients of BatchEdits.Snapshot.version(). */
+    @Deprecated
     public record Target(BlockPos pos, long epoch, long revision, String block) {
         public static Target at(Level level, BlockPos pos) {
-            Cells cells = Cells.of(level);
-            return new Target(
-                    pos.immutable(),
-                    cells.epoch(ChunkPos.asLong(pos)),
-                    cells.revision(pos),
-                    BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
+            return from(CellVersion.at(level, pos));
+        }
+
+        public static Target from(CellVersion v) {
+            return new Target(v.pos(), v.epoch(), v.revision(), v.block());
         }
     }
 
     public record Request(
-            UUID id, String dimension, Action action, List<Target> targets, String text) {}
+            UUID id, String dimension, Action action, List<CellVersion> targets, String text) {}
 
-    public record Update(Target target, String text) {}
+    public record Update(CellVersion target, String text) {}
 
     public enum Status {
         OK,
@@ -126,15 +126,15 @@ public final class Wire {
         return new String(in.readNBytes(n), StandardCharsets.UTF_8);
     }
 
-    private static void target(DataOutputStream out, Target t) throws IOException {
-        out.writeLong(t.pos.asLong());
-        out.writeLong(t.epoch);
-        out.writeLong(t.revision);
-        string(out, t.block);
+    private static void target(DataOutputStream out, CellVersion t) throws IOException {
+        out.writeLong(t.pos().asLong());
+        out.writeLong(t.epoch());
+        out.writeLong(t.revision());
+        string(out, t.block());
     }
 
-    private static Target target(DataInputStream in) throws IOException {
-        return new Target(
+    private static CellVersion target(DataInputStream in) throws IOException {
+        return new CellVersion(
                 BlockPos.of(in.readLong()), in.readLong(), in.readLong(), string(in, 256));
     }
 
@@ -222,7 +222,7 @@ public final class Wire {
                 Action action = Action.decode(string(in, 32));
                 int count = in.readInt();
                 if (count < 0 || count > 128) throw new IOException("Too many cells");
-                List<Target> targets = new ArrayList<>();
+                List<CellVersion> targets = new ArrayList<>();
                 for (int i = 0; i < count; i++) targets.add(target(in));
                 server.accept(p, new Request(id, dimension, action, targets, string(in, 2 << 20)));
             } else {
