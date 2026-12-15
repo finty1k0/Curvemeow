@@ -100,10 +100,13 @@ public final class Hull {
             axes = null;
         } else {
             left = right = null;
-            Set<V> normals = new LinkedHashSet<>(V.AXES);
+            // At the edge of a triangle the face and several edge axes may reach
+            // contact together. Prefer a supporting face over a tessellation diagonal.
+            Set<V> normals = new LinkedHashSet<>();
+            for (Tri t : ts) normals.add(t.normal());
+            normals.addAll(V.AXES);
             for (Tri t : ts) {
                 V n = t.normal();
-                normals.add(n);
                 for (Mesh.Edge edge : Mesh.edges(t)) {
                     V d = edge.b().minus(edge.a());
                     for (V a : V.AXES) normals.add(a.cross(d));
@@ -163,27 +166,42 @@ public final class Hull {
     private static Hit interval(Box b, V d, boolean staticTest, List<Axis> axes, Box fixed) {
         V c = b.center(), h = b.half(), normal = null;
         double enter = -Double.MAX_VALUE, exit = Double.MAX_VALUE;
+        // When the sweep starts inside, entry time is in the past. Track the nearest
+        // exit plane in block units, independent of the requested velocity.
+        double depth = Double.POSITIVE_INFINITY, separatingSpeed = 0;
+        V outward = null;
         for (int i = 0; i < (axes == null ? 3 : axes.size()); i++) {
             V n = axes == null ? V.AXES.get(i) : axes.get(i).n;
             double r = Math.abs(h.x() * n.x()) + Math.abs(h.y() * n.y()) + Math.abs(h.z() * n.z());
             double low = (axes == null ? fixed.lo.get(i) : axes.get(i).low) - r - c.dot(n);
             double high = (axes == null ? fixed.hi.get(i) : axes.get(i).high) + r - c.dot(n);
             double speed = n.dot(d);
+            if (!staticTest && enter < 0) {
+                boolean lower = -low < high;
+                double distance = lower ? -low : high;
+                double rate = lower ? -speed : speed;
+                if (distance < depth - EPS
+                        || Math.abs(distance - depth) <= EPS && rate > separatingSpeed) {
+                    depth = distance;
+                    separatingSpeed = rate;
+                    outward = lower ? n.mul(-1) : n;
+                }
+            }
             if (Math.abs(speed) < 1e-12) {
                 if (low >= -EPS || high <= EPS) return null;
                 continue;
             }
             double t = (speed > 0 ? low : high) / speed;
-            if (t > enter) {
-                enter = t;
+            if (t > enter + 1e-10) {
                 normal = speed > 0 ? n.mul(-1) : n;
             }
+            enter = Math.max(enter, t);
             exit = Math.min(exit, (speed > 0 ? high : low) / speed);
             if (enter > exit || exit < 0 || enter > 1) return null;
         }
         if (staticTest) return new Hit(0, V.ZERO);
-        return normal != null && enter >= -EPS && exit > Math.max(0, enter) + 1e-12
-                ? new Hit(Math.max(0, enter), normal)
-                : null;
+        if (normal == null || exit <= Math.max(0, enter) + 1e-12) return null;
+        if (enter < 0) return separatingSpeed < -1e-12 ? new Hit(0, outward) : null;
+        return new Hit(enter, normal);
     }
 }
