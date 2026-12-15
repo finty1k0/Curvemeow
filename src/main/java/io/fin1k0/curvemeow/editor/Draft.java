@@ -26,6 +26,10 @@ public final class Draft {
     public final List<V> points = new ArrayList<>();
     public Face active;
 
+    // Moving a new face's midpoint may also edit earlier faces. Remember their
+    // immutable values only for the additions that actually touched shared edges.
+    private final Map<Integer, List<Face>> sharedBefore = new HashMap<>();
+
     public boolean multi() {
         return across;
     }
@@ -36,6 +40,7 @@ public final class Draft {
 
     public void clear() {
         faces.clear();
+        sharedBefore.clear();
         points.clear();
         active = null;
         unlock();
@@ -84,6 +89,7 @@ public final class Draft {
                                 new Mesh.Edge(f.point(j), f.point((j + 1) % f.corners())).key()))
                             continue;
                         if (f.minDiv() == 1) throw new Problem("draft.edge");
+                        sharedBefore.computeIfAbsent(faces.size(), k -> new ArrayList<>(faces));
                         faces.set(i, f.with(j + f.corners(), next));
                     }
                 }
@@ -138,36 +144,69 @@ public final class Draft {
         unlock();
     }
 
-    /** Remove only draft geometry. Ray is in coordinates local to the selected cell. */
-    public void erase(V eye, V ray, boolean last) {
-        if (!points.isEmpty() || active != null) {
-            points.clear();
-            active = null;
+    private void restoreShared() {
+        var prior = sharedBefore.remove(faces.size());
+        if (prior != null) {
+            faces.clear();
+            faces.addAll(prior);
+        }
+    }
+
+    private void discardCurrent() {
+        restoreShared();
+        points.clear();
+        active = null;
+        unlock();
+    }
+
+    /** One local undo unit is a finished face, or one corner if still picking points. */
+    public boolean undoAddition() {
+        if (active != null) discardCurrent();
+        else if (!points.isEmpty()) back();
+        else if (!faces.isEmpty()) {
+            faces.remove(faces.size() - 1);
+            restoreShared();
             unlock();
+        } else return false;
+        return true;
+    }
+
+    /** Remove only draft geometry. Ray is in coordinates local to the selected cell. */
+    public void erase(V eye, V ray) {
+        if (!points.isEmpty() || active != null) {
+            discardCurrent();
             return;
         }
-        int index = last ? faces.size() - 1 : -1;
-        if (!last) {
-            double distance = Double.POSITIVE_INFINITY;
-            for (int i = faces.size() - 1; i >= 0; i--) {
-                Face face = faces.get(i);
-                for (Tri t : face.tessellate(face.divisions())) {
-                    double hit = t.ray(eye, ray);
-                    if (hit < distance) {
-                        distance = hit;
-                        index = i;
-                    }
+        int index = -1;
+        double distance = Double.POSITIVE_INFINITY;
+        for (int i = faces.size() - 1; i >= 0; i--) {
+            Face face = faces.get(i);
+            for (Tri t : face.tessellate(face.divisions())) {
+                double hit = t.ray(eye, ray);
+                if (hit < distance) {
+                    distance = hit;
+                    index = i;
                 }
             }
         }
         if (index < 0) throw new Problem("tool.no_face");
         faces.remove(index);
+        // Removing an earlier face must not bring it back when a later add is undone.
+        sharedBefore.remove(index);
+        for (int i = index; i < faces.size(); i++) {
+            var prior = sharedBefore.remove(i + 1);
+            if (prior != null) {
+                prior.remove(index);
+                sharedBefore.put(i, prior);
+            }
+        }
         unlock();
     }
 
     public void back() {
         unlock();
         if (!points.isEmpty()) {
+            restoreShared();
             active = null;
             points.remove(points.size() - 1);
         } else if (!faces.isEmpty()) reopen(faces.remove(faces.size() - 1));

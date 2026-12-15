@@ -168,6 +168,16 @@ final class Editor {
         session.pending = id;
     }
 
+    void undo() {
+        if (session.pending != null) return;
+        if (session.draft.undoAddition()) {
+            session.cancelPreview();
+            cut.clear();
+            say(tr("draft.undo"));
+        } else if (session.preview != null) session.cancelPreview();
+        else send(true);
+    }
+
     void send(boolean undo) {
         if (session.pending != null) return;
         if (!undo && session.preview == null) throw new Problem("draft.select");

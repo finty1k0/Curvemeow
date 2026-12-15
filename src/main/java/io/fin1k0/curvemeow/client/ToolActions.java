@@ -25,7 +25,7 @@ final class ToolActions {
         switch (tool) {
             case SELECT -> select();
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
-            case ERASE -> erase(shift);
+            case ERASE -> erase();
             case CUT -> editor.cut.use(shift);
             case ADD -> add(shift);
             case TEMPLATE -> template(shift);
@@ -97,11 +97,11 @@ final class ToolActions {
         editor.right();
     }
 
-    private static void erase(boolean last) {
+    private static void erase() {
         if (session.target == null) throw new Problem("tool.no_face");
         var camera = session.mc.gameRenderer.getMainCamera();
         V origin = Cells.v(camera.getPosition()).minus(Cells.v(session.target));
-        session.draft.erase(origin, editor.vec(camera.getLookVector()).mul(32), last);
+        session.draft.erase(origin, editor.vec(camera.getLookVector()).mul(32));
         session.cancelPreview();
         editor.say(tr("tool.erased"));
     }

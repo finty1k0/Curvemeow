@@ -12,7 +12,7 @@ public final class EditorInput {
         if (!session.enabled || session.mc.screen != null || action == GLFW_RELEASE) return false;
         boolean shift = (mods & GLFW_MOD_SHIFT) != 0;
         if (key == GLFW_KEY_Z && (mods & GLFW_MOD_CONTROL) != 0) {
-            editor.attempt(() -> editor.send(true));
+            if (action == GLFW_PRESS) editor.attempt(editor::undo);
             return true;
         }
         if (editor.cut.held()
