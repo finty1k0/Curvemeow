@@ -1,72 +1,26 @@
 # CurveMeow
 
-Minecraft Java 1.20.1 · Forge 47.4.0 · Java 17 · `io.fin1k0.curvemeow`
+English · [简体中文](README.zh-CN.md)
 
-在创造模式下，给普通石头或橡木木板画面、切削、补料和复制形状。雕刻信息按坐标保存，同一方块 ID 可以有不同外形。
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.5 · [LGPL-3.0-only](LICENSE.txt)
 
-## 0.3.0 升级与语言
+CurveMeow is a Minecraft mod for cutting and filling individual blocks or an entire selection in Creative mode.
 
-联机请同时更新客户端和服务端。本版新增物品，网络协议升级到 3，请勿混用旧版。存档和模板继续使用 MPD v3。
+Triangles and quads divide the selection into regions that can be removed or filled individually.\
+Flat and curved faces can share a boundary. Curved faces use quadratic Lagrange interpolation through six points on a triangle or nine on a quad.
 
-界面跟随 Minecraft 的语言设置。英文 [en_us.json](src/main/resources/assets/curvemeow/lang/en_us.json) 是默认回退，简体中文见 [zh_cn.json](src/main/resources/assets/curvemeow/lang/zh_cn.json)。可在资源包的 `assets/curvemeow/lang/<语言代码>.json` 中添加翻译，保留键名和 `%s` 参数。调整参数顺序可使用 `%2$s`、`%1$s`。日志、文件格式标识和自定义模板名不翻译。
+A curved ramp can span several blocks and still be edited as a single surface.\
+The world stores the result per block, while collision and crosshair targeting follow the actual slope.
 
-## 创造模式工具
+A template records the cuts and fills made to one block. The stone and oak planks below share the same template.
 
-将 `build/libs/curvemeow-0.3.0.jar` 放进客户端和服务端的 `mods` 目录。测试前请备份存档，包括世界下的 `meshtiles` 目录。
+![The same cuts applied to stone and oak planks](images/sunlit.png)
 
-打开创造物品栏的 **CurveMeow** 分页。按需取用，任意快捷栏槽位均可，工具用主手右键。滚轮照常换物品，切换工具或打开背包不会丢失草稿。
+The voxel brush adds or removes cubes as small as 1/16 of a block per side within a grid-aligned solid.
 
-| 工具 | 右键 | Shift + 右键 |
-|---|---|---|
-| 方块选择器 | 选择方块并进入编辑。再点原方块或对空右键退出并清空草稿 | 同左 |
-| 网格调节尺 | 在 1/2、1/4、1/8、1/16 之间循环加密 | 反向调节 |
-| 三角面笔、四边面笔 | 选 3 或 4 个角，再右键确认面。未选择方块时第一笔自动选中 | 同左 |
-| 删面橡皮 | 清除未完成的一面，否则按视线删除最近的草稿面 | 删除未完成的一面或最后添加的草稿面 |
-| 切削凿、补扩铲 | 首次预览，再次确认红色移除区域或绿色补扩区域 | 切换候选区域 |
-| 方块还原器 | 对准已编辑方块直接恢复原样 | 同左 |
-| 模板 | 将手中模板的切补步骤直接重放到目标上 | 保存来源方块的切补步骤，或替换本份模板 |
+Decals apply a solid color or another block’s texture to a whole face or a custom area, such as a lane marking.\
+The decal and the base material share one surface, leaving the shape and collision bounds intact.
 
-## 物品模板
-
-1. 拿一个空白模板，对准有切补历史的方块，按 **Shift + 右键**。
-2. 输入 1–48 个字符的名称，点击「确定」或按 Enter。按 Esc 取消，原模板不变。
-3. 右键其他方块直接应用。目标保留自己的材质。若步骤与目标形状不兼容，整次操作取消。
-4. 对另一个已切补的方块再次 Shift + 右键，会重新打开命名界面。只有确认后才覆盖手中这份。每个模板独立保存，允许同名。
-
-模板物品在自身 NBT 中保存压缩的 MPD 切法，跟随物品存档，不依赖本地模板目录。单份 MPD 上限 2 MiB，压缩后上限 512 KiB。没有切补历史的成品与开放面可用 K 中的文件工具保存形状。
-
-## 手动编辑
-
-- 移动准星吸附角点。方向键按屏幕方向锁定世界轴并移动，**Shift + 上下** 沿第三轴移动。**C** 切换平曲，**N** 选择插值点，用方向键调节。不同面可以共用边，公共曲边需一致。
-- **Tab** 切换候选，**Enter** 提交预览，**Backspace** 退回一步，**Esc** 逐级取消。**Ctrl + Z** 在编辑状态下撤销本人最近一次有效提交。
-- **K** 打开进阶工具，保留跨格、贴面、开放面、源面重组、预置斜坡与文件模板。开放面使用 Tab 预览和 Enter 提交。
-- 斜坡的四个局部角点按顺序为 `(0,0,0) (0,0,1) (1,1,1) (1,1,0)`。切去上半部后，再画 `(0.5,0.5,0) (0.5,0.5,1) (1,0.5,1) (1,0.5,0)`，切换 QUAD9，按五次 N 选中面心，向下调 1/8 格，再确认并移除上方区域。示例模板来自这个流程。
-
-## 进阶文件模板与文本
-
-- 「文本 / 剪贴板」支持完整 MPD 或裸 Type 3/4 面行。裸面遵循 LDraw 的 `(x,-y,-z)` 和比例 1048576。使用 SOLID 导入封闭实体，使用 SURFACE 导入双面开放模型，厚度按定点整数填写。导出会将当前形状写入编辑区和剪贴板。
-- 「迁移副本」接受含有效烘焙网格的旧版 4096 比例模板。确认后只替换文本框中的内容。原来的三次参数无法保留，未知记录会报错。世界文件不会自动迁移。
-- 「跨格」每次使用一个源面，每个有面积的目标格都需要有允许的方块。跨格开放面会覆盖这些方块的形状，完整的开放分片可以通过「重组 / 编辑源面」重新编辑。切削和补料要求每个分片都能在对应格中独立围合。
-
-## 世界、扩展和构建
-
-- 保留原规格的 `!MESHTILES` v3 标识和目录。按维度存入 `<世界>/meshtiles/<命名空间>/<维度路径>/r.<rx>.<rz>.mpd.zst`。区域 512×512 格，使用 Zstd 校验帧。提交回执代表逻辑服务端已接受，文件在空闲 2 秒或累计约 10 秒后排队写入，保存和正常关服会刷新。不要在游戏运行时手改文件。
-- 服务器数据包在 `data/curvemeow/tags/blocks/extra_materials.json` 中添加额外材质，例如 `{"replace":false,"values":["minecraft:andesite"]}`。只考虑无方块实体、无流体、非重力、单状态、不透明、完整碰撞的普通模型。使用目标的粒子纹理作单材质，复杂模型不适用。
-- `geometry` 管定点、插值、裁剪、拓扑与切补，`collision` 管扫掠和运动，`templates` 管历史、变换和 MPD，`storage` 管压缩与事务，`sync` 管协议及分包，`server` 管服务端事务、历史和同步发布，`forge` 和 `mixin` 对接游戏，`editor` 与 `client` 管草稿、交互和显示。
-
-### 从哪里接入新功能
-
-| 改动 | 入口 |
-|---|---|
-| 新操作 | 在 `sync/Action` 定义稳定标识，`client/PreviewBuilder` 生成预览，`server/EditOperations` 计算服务端结果。沿用原有请求结构时无需改编解码 |
-| 物品 | `item/ToolKind` 注册物品和独立分页，`client/ToolActions` 分派主手操作，`item/TemplateData` 读写每个物品的切法 |
-| 工具交互 | `EditorInput` 接键盘，`Tool` 接鼠标与 Forge 事件，`EditSession` 管状态和冲突失效，`EditorOverlay` 绘制 HUD 和几何 |
-| 服务端事务 | `Edits` 负责校验与提交，`UndoHistory` 处理撤销，`WorldSync` 负责区块快照和变更发布，双端读取世界状态用 `forge/WorldQueries` |
-| 新提示或校验错误 | 核心抛出 `diagnostic/Problem`，携带键和参数。游戏边界用 `forge/Messages` 转换为可翻译组件。编辑结果由 `Wire.Status` 判断 |
-
-在工程根目录使用 JDK 17。此机 PowerShell 可运行以下命令。
-
-```powershell
-.\gradlew.bat build
-.\gradlew.bat runClient
-```
+| Voxel editing | Wood texture and a solid-color decal |
+| --- | --- |
+| ![A single cell selected inside a block](images/voxel-locked.png) | ![An oak texture and a yellow stripe on the front face of a stone block](images/decal-painted.png) |

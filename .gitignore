@@ -40,3 +40,18 @@ Thumbs.db
 
 # Local third-party mods and shader packs
 /shadertest/
+
+# Only the bilingual project guides belong in the public repository.
+*.[mM][dD]
+*.[mM][aA][rR][kK][dD][oO][wW][nN]
+!/README.md
+!/README.zh-CN.md
+/run/
+/Verify*/
+/qa/
+/src/test/
+/src/gametest/
+*.token
+*.secret
+.env
+.env.*
