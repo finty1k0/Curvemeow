@@ -47,6 +47,17 @@ public final class Edits {
                     || r.action() == Action.VOLUME_ADD
                     || r.action() == Action.VOLUME_UNDO) return VolumeEdits.execute(player, r);
             BatchEdits edits = history.computeIfAbsent(player, k -> new BatchEdits(32));
+            if (r.action() == Action.VOXEL) {
+                int count = VoxelEdits.apply(player, r, edits);
+                return new Reply(
+                        r.id(),
+                        dim(l),
+                        Messages.text("reply.commit", count),
+                        Status.OK,
+                        null,
+                        0,
+                        List.of());
+            }
             if (r.action() == Action.UNKNOWN) throw new Problem("edit.unknown");
             if (r.action() == Action.UNDO) {
                 edits.undo(player);

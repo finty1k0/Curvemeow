@@ -14,6 +14,7 @@ public final class Modeling {
         V lo = min(voxels), hi = max(voxels).plus(V.ONE.mul(g)), d = hi.minus(lo);
         if (profile == null && voxels.size() * g * g * g == d.x() * d.y() * d.z())
             return Body.box(lo, hi);
+        if (g < .25 && profile == null) return new Body(VoxelMesh.triangles(voxels, (int) (1 / g)));
         var solid = new Solid(V.ZERO);
         var cells = VoxelGeometry.candidates(size, g, voxels, profile);
         check(
@@ -40,7 +41,9 @@ public final class Modeling {
     public static final int MAX_STEPS = 128;
 
     private static void validate(V size, double grid, Set<V> voxels) {
-        check(grid == 1 || grid == .5 || grid == .25, "Invalid voxel grid");
+        check(
+                grid == 1 || grid == .5 || grid == .25 || grid == .125 || grid == .0625,
+                "Invalid voxel grid");
         check(!voxels.isEmpty() && voxels.size() <= 8192, "Expected 1..8192 voxels");
         for (V p : voxels) {
             bounds(size, p);
@@ -60,6 +63,7 @@ public final class Modeling {
     /** Unedited voxels and profiles can be compiled locally without building a global skin. */
     public static Map<V, Mesh> blocks(V size, double g, Set<V> voxels, Profile f) {
         validate(size, g, voxels);
+        if (g < .25 && f == null) return VoxelMesh.blocks(voxels, g);
         Map<V, Mesh> out = new TreeMap<>();
         int total = 0;
         Set<V> candidates = candidates(size, g, voxels, f);

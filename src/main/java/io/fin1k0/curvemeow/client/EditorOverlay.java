@@ -169,8 +169,7 @@ final class EditorOverlay {
         }
     }
 
-    private static void grid(
-            PoseStack.Pose pose, VertexConsumer out, V offset, List<Mesh.Edge> edges) {
+    static void grid(PoseStack.Pose pose, VertexConsumer out, V offset, List<Mesh.Edge> edges) {
         for (var edge : edges)
             line(
                     pose,
@@ -185,7 +184,7 @@ final class EditorOverlay {
         box(pose, out, lo, first.max(other).minus(lo).plus(V.ONE), 0xdfffcc63);
     }
 
-    private static void box(PoseStack.Pose pose, VertexConsumer out, V origin, V size, int color) {
+    static void box(PoseStack.Pose pose, VertexConsumer out, V origin, V size, int color) {
         for (int a = 0; a < 3; a++) {
             int b = (a + 1) % 3, c = (a + 2) % 3;
             for (int i = 0; i < 4; i++) {
@@ -197,7 +196,7 @@ final class EditorOverlay {
         }
     }
 
-    private static void draw(BufferBuilder b) {
+    static void draw(BufferBuilder b) {
         var data = b.endOrDiscardIfEmpty();
         if (data != null) BufferUploader.drawWithShader(data);
     }

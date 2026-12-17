@@ -134,7 +134,7 @@ final class EditorHud {
         drawHud(gui, lines);
     }
 
-    private static void drawHud(GuiGraphics gui, List<String> lines) {
+    static void drawHud(GuiGraphics gui, List<String> lines) {
         var font = Minecraft.getInstance().font;
         int y = 8;
         for (String line : lines) {

@@ -13,12 +13,13 @@ import net.minecraft.client.KeyMapping;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.*;
 
-/** The selector owns the shortcuts. Pens use the same grid without consuming those keys. */
+/** The selector and voxel brush share the same grid and shortcuts. */
 final class GridControls {
     private static final IKeyConflictContext SELECTED =
             new IKeyConflictContext() {
                 public boolean isActive() {
                     var s = Editor.INSTANCE.session;
+                    if (VoxelTool.held(s)) return s.mc.screen == null && VoxelTool.active(s);
                     return s.enabled()
                             && s.target() != null
                             && s.mc.screen == null
@@ -74,6 +75,10 @@ final class GridControls {
         if (s.pending() != null) return;
         if (show) ClientConfig.GRID_VISIBLE.set(!ClientConfig.GRID_VISIBLE.get());
         else {
+            if (VoxelTool.held(s)) {
+                VoxelTool.unlock();
+                s.draft.setGrid(ClientConfig.GRID_RESOLUTION.get());
+            }
             s.draft.changeGrid(reverse ? -1 : 1);
             ClientConfig.GRID_RESOLUTION.set(s.draft.grid());
             editor.tick();

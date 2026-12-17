@@ -18,7 +18,8 @@ public enum ToolKind {
     ERASE,
     CUT,
     ADD,
-    TEMPLATE;
+    TEMPLATE,
+    VOXEL;
 
     public final String id = name().toLowerCase(Locale.ROOT);
     private RegistryObject<Item> item;

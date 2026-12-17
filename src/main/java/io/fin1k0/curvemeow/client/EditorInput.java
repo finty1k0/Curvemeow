@@ -80,9 +80,12 @@ public final class EditorInput {
     }
 
     public static boolean intercept(int key, int scan, int action, int mods) {
-        if (!session.enabled() || session.mc.screen != null) return false;
+        if (session.mc.screen != null) return false;
+        boolean voxel = VoxelTool.active(session);
+        if (!session.enabled() && !voxel) return false;
         if (key != GLFW_KEY_ESCAPE
                 && GridControls.input(InputConstants.getKey(key, scan), action, mods)) return true;
+        if (voxel) return VoxelTool.key(editor, EditorKeys.action(key, scan), action, mods);
         return key(EditorKeys.action(key, scan), action, mods);
     }
 }
