@@ -34,6 +34,32 @@ public record Tri(V a, V b, V c) {
         return new Tri(f.apply(a), f.apply(b), f.apply(c));
     }
 
+    /** Positive-area overlap on the same oriented plane. Edge contact alone is insufficient. */
+    public boolean overlapsSurface(Tri other) {
+        V n = normal(), m = other.normal();
+        return n.dot(m) > 0
+                && n.cross(m).sq() < 1e-20
+                && Math.abs(n.dot(other.a.minus(a))) < 1e-11
+                && !separatedFrom(other, n)
+                && !other.separatedFrom(this, m);
+    }
+
+    boolean separatedFrom(Tri other, V normal) {
+        var vertices = points();
+        for (int i = 0; i < 3; i++) {
+            V start = vertices.get(i);
+            V inward = normal.cross(vertices.get((i + 1) % 3).minus(start)).unit();
+            boolean outside = true;
+            for (V point : other.points())
+                if (inward.dot(point.minus(start)) > 1e-11) {
+                    outside = false;
+                    break;
+                }
+            if (outside) return true;
+        }
+        return false;
+    }
+
     public double signedVolume() {
         return a.dot(b.cross(c)) / 6;
     }

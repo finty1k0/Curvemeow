@@ -65,15 +65,49 @@ final class EditorOverlay {
             V anchor = Coordinates.v(first).minus(eye);
             if (view.volume() != null) {
                 box(pose, out, anchor, V.ONE, 0xb576beff);
-                box(
-                        pose,
-                        out,
-                        Coordinates.v(view.volume().second()).minus(eye),
-                        V.ONE,
-                        0xcaffcc63);
+                box(pose, out, Coordinates.v(view.volume().second()).minus(eye), V.ONE, 0xcaffcc63);
             }
             if (view.resizing() && view.hover() != null && !view.hover().equals(first)) {
                 previewBox(pose, out, anchor, Coordinates.v(view.hover()).minus(eye));
+            }
+            if (view.paint() != null) {
+                var paint = view.paint();
+                V last = null;
+                for (V p : paint.points()) {
+                    if (last != null)
+                        line(pose, out, offset.plus(last), offset.plus(p), 0xff67dfff);
+                    last = p;
+                }
+                if (last != null && paint.cursor() != null)
+                    line(pose, out, offset.plus(last), offset.plus(paint.cursor()), 0xffefbd60);
+                if (paint.points().size() >= 3)
+                    line(
+                            pose,
+                            out,
+                            offset.plus(last),
+                            offset.plus(paint.points().get(0)),
+                            0xff67dfff);
+                draw(out);
+                out.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                int tint =
+                        paint.mode() == DecalDraft.Mode.ERASE
+                                ? 0x99ff5738
+                                : paint.material().startsWith("#")
+                                        ? 0xa0000000
+                                                | Integer.parseInt(
+                                                        paint.material().substring(1), 16)
+                                        : 0x9957f4c5;
+                for (Tri t : paint.fill())
+                    for (V p : t.points()) vertex(pose, out, offset.plus(p), tint);
+                draw(out);
+                PointMarkers.render(
+                        paint.points(),
+                        paint.cursor(),
+                        offset,
+                        pose,
+                        out,
+                        e.getProjectionMatrix().m11());
+                return;
             }
             if (preview != null) {
                 if (live && !view.throughSurface()) RenderSystem.enableDepthTest();

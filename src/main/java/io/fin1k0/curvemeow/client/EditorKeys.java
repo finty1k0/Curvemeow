@@ -29,6 +29,7 @@ final class EditorKeys {
         bind(e, GLFW_KEY_RIGHT, "right");
         bind(e, GLFW_KEY_UP, "up");
         bind(e, GLFW_KEY_DOWN, "down");
+        bind(e, GLFW_KEY_P, "decal");
         bind(e, GLFW_KEY_N, "n");
         bind(e, GLFW_KEY_C, "c");
         bind(e, GLFW_KEY_TAB, "tab");

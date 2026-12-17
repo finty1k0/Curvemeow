@@ -63,6 +63,9 @@ public record Transform(int orientation, boolean mirror) {
                 form(d.shape()),
                 d.history().stream()
                         .map(s -> new Design.Step(s.add(), form(s.patch()), apply(s.seed())))
+                        .toList(),
+                d.decals().stream()
+                        .map(p -> p.transform(this::apply, triangle(p.anchor())))
                         .toList());
     }
 }

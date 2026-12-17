@@ -18,6 +18,7 @@ record EditorView(
         Box volume,
         ToolKind tool,
         Sketch draft,
+        DecalDraft.View paint,
         Preview preview,
         boolean awaitingConfirmation,
         boolean live,
@@ -40,8 +41,16 @@ record EditorView(
             Face active) {
         static Sketch of(Draft d) {
             return new Sketch(
-                    d.grid(), d.corners(), d.curved(), d.adding(), d.extent(), d.cursor(),
-                    d.axes(), List.copyOf(d.points()), List.copyOf(d.faces()), d.active());
+                    d.grid(),
+                    d.corners(),
+                    d.curved(),
+                    d.adding(),
+                    d.extent(),
+                    d.cursor(),
+                    d.axes(),
+                    List.copyOf(d.points()),
+                    List.copyOf(d.faces()),
+                    d.active());
         }
     }
 
@@ -55,6 +64,7 @@ record EditorView(
                 volume == null ? null : new Box(volume.first, volume.second, volume.versions),
                 tool,
                 Sketch.of(s.draft),
+                s.paint == null ? null : s.paint.view(),
                 s.preview() != null ? s.preview() : focus.shown(),
                 s.preview() != null,
                 focus.shown() != null && (s.preview() == null || s.preview() == focus.shown()),

@@ -18,17 +18,18 @@ import java.util.function.Consumer;
 /** Only Confirm sends the save request. Closing the screen always leaves the old item alone. */
 final class TemplateNameScreen extends Screen {
     private final ItemStack original;
-    private final int steps;
+    private final int steps, decals;
     private final Consumer<String> save;
     private EditBox field;
     private Button confirm;
     private String error = "";
     private int left, top, span;
 
-    TemplateNameScreen(ItemStack original, int steps, Consumer<String> save) {
+    TemplateNameScreen(ItemStack original, int steps, int decals, Consumer<String> save) {
         super(Messages.text(TemplateData.filled(original) ? "tool.replace" : "tool.title"));
         this.original = original;
         this.steps = steps;
+        this.decals = decals;
         this.save = save;
     }
 
@@ -109,7 +110,7 @@ final class TemplateNameScreen extends Screen {
         g.fillGradient(0, 0, width, height, 0xffe7eaee, 0xffcdd3d9);
         g.renderItem(original, width / 2 - 8, top - 51);
         centered(g, title.getString(), top - 30, 0xff192535);
-        centered(g, tr("tool.steps", steps), top - 16, 0xff455467);
+        centered(g, tr("tool.steps", steps, decals), top - 16, 0xff455467);
         g.fill(
                 left - 1,
                 top - 1,

@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.client;
 
 import static io.fin1k0.curvemeow.client.EditorKeys.label;
 import static io.fin1k0.curvemeow.client.Labels.tr;
+
 import static org.lwjgl.glfw.GLFW.*;
 
 import io.fin1k0.curvemeow.forge.Coordinates;
@@ -43,7 +44,10 @@ final class EditorHud {
         var draft = view.draft();
         var preview = view.preview();
         boolean adding = kind == ToolKind.ADD || kind != ToolKind.CUT && draft.adding();
-        String mode = tr(adding ? "mode.add" : "mode.cut");
+        String mode =
+                view.paint() != null
+                        ? tr(view.paint().mode().key)
+                        : tr(adding ? "mode.add" : "mode.cut");
         lines.add(
                 view.target().toShortString()
                         + "    "
@@ -61,7 +65,22 @@ final class EditorHud {
                             view.volume().versions().size()));
             if (stale) lines.add(tr("edit.volume_stale"));
         }
+        if (view.paint() != null) {
+            var paint = view.paint();
+            if (!paint.material().isEmpty()) lines.add(paint.material());
+            lines.add(
+                    paint.mode() == DecalDraft.Mode.POLYGON
+                            ? tr("decal.points", paint.points().size())
+                            : tr("decal.pick"));
+            lines.add(
+                    view.pending()
+                            ? tr("hud.wait")
+                            : tr("decal.keys", label(GLFW_KEY_ENTER), label(GLFW_KEY_BACKSPACE)));
+            drawHud(gui, lines);
+            return;
+        }
         if (kind == ToolKind.SELECT) {
+            lines.add(tr("decal.open", label(GLFW_KEY_P)));
             lines.add(tr("hud.second_corner"));
             lines.add(GridControls.hint());
         }

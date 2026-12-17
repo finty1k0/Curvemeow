@@ -38,7 +38,16 @@ final class VolumeEdits {
         boolean undo = request.action() == Action.VOLUME_UNDO;
         int count;
         if (undo) count = batches.undoSelection(player, before.keySet());
-        else {
+        else if (request.action() == Action.DECAL) {
+            count =
+                    batches.commit(
+                            player,
+                            new BatchEdits.Plan(
+                                    request.dimension(),
+                                    player.getUUID(),
+                                    before,
+                                    DecalEdits.resolve(request, before)));
+        } else {
             var patch = VolumePatch.decode(request.text());
             var base = selection.read(player.serverLevel());
             boolean add = request.action() == Action.VOLUME_ADD;
@@ -65,6 +74,7 @@ final class VolumeEdits {
                         mesh == null || mesh == Mesh.CUBE
                                 ? Design.CUBE
                                 : new Design(new Form(mesh), List.of());
+                if (mesh != null) design = old.design().reshape(design.shape(), List.of());
                 var next = new BatchEdits.State(block, design, null);
                 if (!next.equals(old)) after.put(p, next);
             }

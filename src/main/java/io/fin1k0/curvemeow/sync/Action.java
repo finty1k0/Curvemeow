@@ -2,6 +2,7 @@ package io.fin1k0.curvemeow.sync;
 
 /** Stable protocol identifiers, independent of UI labels and enum order. */
 public enum Action {
+    DECAL("decal"),
     APPLY("apply"),
     RESET("reset"),
     SAVE_TEMPLATE("saveTemplate"),

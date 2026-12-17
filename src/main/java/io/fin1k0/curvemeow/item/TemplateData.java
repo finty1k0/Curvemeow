@@ -54,7 +54,8 @@ public final class TemplateData {
 
     public static void save(ItemStack stack, Design source, String name) {
         if (!validName(name)) throw new Problem("tool.invalid_name");
-        if (source.history().isEmpty()) throw new Problem("history.empty");
+        if (source.history().isEmpty() && source.decals().isEmpty())
+            throw new Problem("history.empty");
         byte[] data = Zstd.compress(Mpd.template(source, true).getBytes(StandardCharsets.UTF_8));
         if (data.length > PACKED_LIMIT) throw new Problem("template.size");
         var saved = new CompoundTag();

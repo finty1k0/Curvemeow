@@ -39,7 +39,7 @@ final class EditOperations {
                                             before, patch, add, r.action() == Action.CUT_POSITIVE);
                             var steps = new ArrayList<>(before.history());
                             steps.add(new Design.Step(add, patch, choice.seed()));
-                            changes.put(q, new Design(choice.result(), steps));
+                            changes.put(q, before.reshape(choice.result(), steps));
                         });
             }
             case SPLIT, REBUILD -> {

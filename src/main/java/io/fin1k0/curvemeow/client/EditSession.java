@@ -16,6 +16,7 @@ import java.util.*;
 
 /** One local editor session. Draft changes invalidate the previous proposal. */
 final class EditSession {
+    DecalDraft paint;
     final Draft draft = new Draft();
     final Minecraft mc = Minecraft.getInstance();
 
@@ -101,6 +102,7 @@ final class EditSession {
     }
 
     void reset() {
+        paint = null;
         draft.clear();
         selection = null;
         draft.setExtent(V.ONE);
@@ -152,13 +154,15 @@ final class EditSession {
             reset();
             if (keep != null && mc.level != null) select(keep);
         } else if (selection != null && r.status() == Wire.Status.CONFLICT) {
+            paint = null;
             selection = new Target(CellVersion.at(mc.level, target()), pinned(), volume);
             cancelPreview();
         }
     }
 
     boolean hasWork() {
-        return preview != null
+        return paint != null
+                || preview != null
                 || draft.active() != null
                 || !draft.points().isEmpty()
                 || !draft.faces().isEmpty();

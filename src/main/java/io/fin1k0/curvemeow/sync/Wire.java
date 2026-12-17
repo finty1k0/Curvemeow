@@ -60,9 +60,9 @@ public final class Wire {
     private static final SimpleChannel BUS =
             NetworkRegistry.newSimpleChannel(
                     ResourceLocation.fromNamespaceAndPath("curvemeow", "edit"),
-                    () -> "4",
-                    "4"::equals,
-                    "4"::equals);
+                    () -> "5",
+                    "5"::equals,
+                    "5"::equals);
     private static final Map<Object, Assembly> transfers = new WeakHashMap<>();
 
     private record Up(byte[] data) {}

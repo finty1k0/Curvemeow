@@ -101,6 +101,8 @@ final class MpdReader {
     }
 
     private void parse(List<Row> main, Region region) {
+        var paint = new DecalCodec.Reader();
+        boolean decorated = false;
         boolean version = false, grouped = false, scale = false, kind = false;
         String recipe = null;
         String[] block = null;
@@ -111,8 +113,9 @@ final class MpdReader {
             if (block != null) check(t[0].equals("1"), "mpd.block");
             switch (t[0]) {
                 case "VERSION" -> {
-                    grouped = region != null && t[1].equals("4");
-                    check(!version && (grouped || t[1].equals("3")), "mpd.version");
+                    decorated = t[1].equals(region == null ? "4" : "5");
+                    grouped = region != null && (t[1].equals("4") || decorated);
+                    check(!version && (decorated || grouped || t[1].equals("3")), "mpd.version");
                     version = true;
                 }
                 case "SCALE" -> {
@@ -188,6 +191,10 @@ final class MpdReader {
                     }
                     block = null;
                 }
+                case "DECAL", "PAINT" -> {
+                    check(decorated, "decal.data");
+                    paint.read(t);
+                }
                 case "STEP" -> steps.add(r);
                 case "CELL" ->
                         check(
@@ -219,16 +226,23 @@ final class MpdReader {
         for (var p : places) {
             var history = histories.get(p.history);
             check(history != null, "mpd.history");
-            Design d = new Design(model(p.name, false), history);
+            Design d =
+                    new Design(
+                            model(p.name, false),
+                            history,
+                            paint.take(region == null ? V.ZERO : p.p.minus(region.origin())));
             check(
                     entries.put(p.p, new Entry(p.block, p.rev, d, p.group)) == null,
                     "mpd.duplicate_pos");
             if (region == null) template = new Template(d, recipe != null);
         }
+        paint.finish();
         if (region == null)
             check(
                     entries.size() == 1
-                            && (recipe == null || !template.design().history().isEmpty()),
+                            && (recipe == null
+                                    || !template.design().history().isEmpty()
+                                    || !template.design().decals().isEmpty()),
                     "mpd.reference");
         check(
                 links.isEmpty() && models.size() + sources.size() + 1 == files.size(),

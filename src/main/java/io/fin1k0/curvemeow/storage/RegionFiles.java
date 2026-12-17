@@ -112,6 +112,10 @@ public final class RegionFiles {
         try {
             return decode(region, path);
         } catch (IOException error) {
+            // An unsupported schema is not evidence of corruption. Never restore over it.
+            for (Throwable cause = error; cause != null; cause = cause.getCause())
+                if (cause instanceof io.fin1k0.curvemeow.diagnostic.Problem p
+                        && p.key().equals("mpd.version")) throw error;
             if (!Files.exists(backup) || error instanceof RegionTooLarge) throw error;
             var restored = decode(region, backup);
             if (Files.exists(path))

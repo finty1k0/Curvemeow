@@ -35,7 +35,10 @@ final class Editor {
     }
 
     void tick() {
-        if (session.ready()) CursorTargeting.update(session);
+        if (session.ready()) {
+            if (session.paint != null) DecalTool.aim(session);
+            else CursorTargeting.update(session);
+        }
     }
 
     void escape() {

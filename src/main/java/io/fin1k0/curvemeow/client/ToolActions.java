@@ -30,6 +30,10 @@ final class ToolActions {
         if (session.pending() != null) throw new Problem("hud.wait");
         if (session.firstCorner() != null && tool != ToolKind.SELECT)
             throw new Problem("hud.first_corner");
+        if (session.paint != null) {
+            DecalTool.click(session);
+            return;
+        }
         switch (tool) {
             case SELECT -> select(shift);
             case TRIANGLE, QUAD -> draw(tool == ToolKind.TRIANGLE ? 3 : 4);
@@ -50,14 +54,16 @@ final class ToolActions {
             editor.direct(pos, Action.APPLY_TEMPLATE, reference);
             return;
         }
-        int steps = WorldQueries.current(mc.level, pos).history().size();
-        if (steps == 0) throw new Problem("history.empty");
+        var source = WorldQueries.current(mc.level, pos);
+        int steps = source.history().size();
+        if (steps == 0 && source.decals().isEmpty()) throw new Problem("history.empty");
         var target = CellVersion.at(mc.level, pos);
         var level = mc.level;
         mc.setScreen(
                 new TemplateNameScreen(
                         stack.copy(),
                         steps,
+                        source.decals().size(),
                         name -> {
                             if (mc.level != level
                                     || mc.player == null

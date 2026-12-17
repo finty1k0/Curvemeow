@@ -8,6 +8,19 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Materials {
     private Materials() {}
 
+    /** A decal samples the default block model's particle sprite, never its behavior. */
+    public static Block decalBlock(String id) {
+        var key = net.minecraft.resources.ResourceLocation.tryParse(id);
+        var block =
+                key == null ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(key);
+        if (block == null
+                || !block.defaultBlockState().canOcclude()
+                || block.defaultBlockState().getRenderShape() != RenderShape.MODEL
+                || !block.defaultBlockState().getFluidState().isEmpty())
+            throw new io.fin1k0.curvemeow.diagnostic.Problem("decal.material");
+        return block;
+    }
+
     private static final net.minecraft.tags.TagKey<Block> EXTRA =
             net.minecraft.tags.BlockTags.create(
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(

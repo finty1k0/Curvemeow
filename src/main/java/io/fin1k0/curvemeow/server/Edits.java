@@ -42,7 +42,8 @@ public final class Edits {
         Reply reply;
         try {
             check(player.isCreative() && dim(l).equals(r.dimension()), "edit.mode");
-            if (r.action() == Action.VOLUME_CUT
+            if ((r.action() == Action.DECAL && r.targets().size() > 1)
+                    || r.action() == Action.VOLUME_CUT
                     || r.action() == Action.VOLUME_ADD
                     || r.action() == Action.VOLUME_UNDO) return VolumeEdits.execute(player, r);
             BatchEdits edits = history.computeIfAbsent(player, k -> new BatchEdits(32));
@@ -64,7 +65,10 @@ public final class Edits {
                 check(before.put(t.pos(), snap) == null, "edit.duplicate");
             }
             Map<BlockPos, Design> changes;
-            if (r.action() == Action.SAVE_TEMPLATE || r.action() == Action.APPLY_TEMPLATE) {
+            if (r.action() == Action.DECAL) {
+                var p = versions.get(0).pos();
+                changes = Map.of(p, DecalEdits.resolve(r, before).get(p).design());
+            } else if (r.action() == Action.SAVE_TEMPLATE || r.action() == Action.APPLY_TEMPLATE) {
                 check(versions.size() == 1, "edit.targets");
                 String ref = TemplateData.reference(player);
                 check(r.text().startsWith(ref), "tool.changed");

@@ -200,6 +200,15 @@ public final class BatchEdits {
                             || old.group != null
                             || target.group != null,
                     "Occupied by another material");
+            if (!target.design.decals().isEmpty() && !old.design.equals(target.design)) {
+                for (var layer : target.design.decals()) {
+                    var id = layer.style().material();
+                    if (!id.startsWith("#") && !old.design.decals().contains(layer))
+                        Materials.decalBlock(id);
+                }
+                io.fin1k0.curvemeow.decoration.SurfacePartition.bake(
+                        target.design.shape(), target.design.decals());
+            }
             if (!target.block.isAir() && blocked(l, p, target.design))
                 throw new Problem("edit.overlap");
             cost += bytes(old.design) + bytes(target.design);

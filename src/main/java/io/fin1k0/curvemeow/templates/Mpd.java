@@ -8,7 +8,7 @@ import io.fin1k0.curvemeow.geometry.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** LDraw MPD with v3 templates and v4 regions. */
+/** LDraw MPD with v3/v4 templates and v3–v5 regions. */
 public final class Mpd {
     public record Region(String dimension, int x, int z) {
         public static Region at(String dimension, int x, int z) {
@@ -39,15 +39,19 @@ public final class Mpd {
 
     public record Template(Design design, boolean recipe) {
         public Design apply(Design current) {
-            return recipe
-                    ? current.replay(design.history())
-                    : new Design(design.shape(), List.of());
+            if (!recipe) return new Design(design.shape(), List.of(), design.decals());
+            Design result = current.replay(design.history());
+            if (design.decals().isEmpty()) return result;
+            var layers = new ArrayList<>(result.decals());
+            layers.addAll(design.decals());
+            return result.withDecals(layers);
         }
     }
 
     static final String META = "0 !MESHTILES ";
     public static final int TEMPLATE_LIMIT = 2 << 20, REGION_LIMIT = 64 << 20;
     private final StringBuilder header;
+    private final DecalCodec.Writer paint = new DecalCodec.Writer();
 
     private Mpd(int version) {
         header =
@@ -70,18 +74,24 @@ public final class Mpd {
     private final Map<List<Design.Step>, String> histories = new LinkedHashMap<>();
 
     public static String template(Design d, boolean recipe) {
-        if (recipe && d.history().isEmpty()) throw new Problem("history.empty");
-        Mpd m = new Mpd(3);
+        if (recipe && d.history().isEmpty() && d.decals().isEmpty())
+            throw new Problem("history.empty");
+        Mpd m = new Mpd(d.decals().isEmpty() ? 3 : 4);
         m.header
                 .append(META)
                 .append(recipe ? "TEMPLATE RECIPE " + m.history(d) : "TEMPLATE SHAPE")
                 .append('\n');
         m.place(V.ZERO, d.shape());
+        m.paint.write(m.refs, V.ZERO, d.decals());
         return m.finish(TEMPLATE_LIMIT);
     }
 
     public static String region(Region region, Map<V, Entry> records) {
-        Mpd m = new Mpd(4);
+        Mpd m =
+                new Mpd(
+                        records.values().stream().anyMatch(e -> !e.design.decals().isEmpty())
+                                ? 5
+                                : 4);
         m.header.append(
                 META + "REGION " + region.dimension + " " + region.x + " " + region.z + "\n");
         new TreeMap<>(records)
@@ -116,6 +126,7 @@ public final class Mpd {
                                                     : " " + e.group.id + " " + e.group.size)
                                             + "\n");
                             m.place(p.minus(region.origin()), e.design.shape());
+                            m.paint.write(m.refs, p.minus(region.origin()), e.design.decals());
                         });
         return m.finish(REGION_LIMIT);
     }

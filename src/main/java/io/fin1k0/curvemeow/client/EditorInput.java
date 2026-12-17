@@ -15,6 +15,31 @@ public final class EditorInput {
             editor.stop();
             return true;
         }
+        if (key == GLFW_KEY_P && session.target() != null) {
+            if (action == GLFW_PRESS && session.pending() == null)
+                editor.attempt(
+                        () -> {
+                            if (session.hasWork()
+                                    && (session.paint == null || session.paint.started()))
+                                throw new io.fin1k0.curvemeow.diagnostic.Problem("tool.unfinished");
+                            session.mc.setScreen(new DecalScreen(session));
+                        });
+            return true;
+        }
+        if (session.paint != null) {
+            if (key == GLFW_KEY_UNKNOWN || key == GLFW_KEY_Z && (mods & GLFW_MOD_CONTROL) == 0)
+                return false;
+            if (action == GLFW_PRESS && session.pending() == null)
+                editor.attempt(
+                        () -> {
+                            switch (key) {
+                                case GLFW_KEY_ESCAPE -> session.paint = null;
+                                case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> DecalTool.commit(session);
+                                case GLFW_KEY_BACKSPACE, GLFW_KEY_Z -> DecalTool.back(session);
+                            }
+                        });
+            return true;
+        }
         boolean shift = (mods & GLFW_MOD_SHIFT) != 0;
         if (key == GLFW_KEY_Z && (mods & GLFW_MOD_CONTROL) != 0) {
             if (action == GLFW_PRESS) editor.attempt(editor::undo);

@@ -61,23 +61,9 @@ final class Topology {
         if (common == 3) return true;
         if (n.cross(b.normal()).sq() < 1e-20 && Math.abs(n.dot(b.a().minus(a.a()))) < 1e-11) {
             // In a common plane the edge normals form separating axes. Mere contact is allowed.
-            return !separated(a, b, n) && !separated(b, a, b.normal());
+            return !a.separatedFrom(b, n) && !b.separatedFrom(a, b.normal());
         }
         return common < 2 && (pierces(a, b) || pierces(b, a));
-    }
-
-    private static boolean separated(Tri a, Tri b, V normal) {
-        for (var edge : Mesh.edges(a)) {
-            V inward = normal.cross(edge.b().minus(edge.a())).unit();
-            boolean outside = true;
-            for (V point : b.points())
-                if (inward.dot(point.minus(edge.a())) > 1e-11) {
-                    outside = false;
-                    break;
-                }
-            if (outside) return true;
-        }
-        return false;
     }
 
     private static boolean incident(Mesh.Edge edge, V p) {
