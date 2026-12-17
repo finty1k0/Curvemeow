@@ -1,0 +1,9 @@
+CurveMeow
+SPDX-License-Identifier: LGPL-3.0-only
+
+The original code and assets of CurveMeow are licensed under version 3
+of the GNU Lesser General Public License. See LICENSE.txt and the
+incorporated GNU General Public License in licenses/GPL-3.0.txt.
+
+Third-party components and build tools retain their respective licenses.
+The original Minecraft Forge notices are preserved in licenses/Forge.txt.
