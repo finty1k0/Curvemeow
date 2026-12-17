@@ -25,7 +25,6 @@ final class EditorKeys {
     private static final Map<Integer, KeyMapping> BINDINGS = new LinkedHashMap<>();
 
     static void register(RegisterKeyMappingsEvent e) {
-        GridControls.register(e);
         bind(e, GLFW_KEY_LEFT, "left");
         bind(e, GLFW_KEY_RIGHT, "right");
         bind(e, GLFW_KEY_UP, "up");

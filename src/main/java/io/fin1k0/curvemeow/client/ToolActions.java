@@ -18,10 +18,15 @@ import net.minecraft.world.phys.*;
 
 /** Interpret a single main-hand click. Selection belongs to the session, not a hotbar slot. */
 final class ToolActions {
-    private static final Editor editor = Editor.INSTANCE;
-    private static final EditSession session = editor.session;
+    private final Editor editor;
+    private final EditSession session;
 
-    static void use(ToolKind tool, boolean shift) {
+    ToolActions(Editor editor) {
+        this.editor = editor;
+        session = editor.session;
+    }
+
+    void use(ToolKind tool, boolean shift) {
         if (session.pending() != null) throw new Problem("hud.wait");
         if (session.firstCorner() != null && tool != ToolKind.SELECT)
             throw new Problem("hud.first_corner");
@@ -34,7 +39,7 @@ final class ToolActions {
         }
     }
 
-    private static void template(boolean save) {
+    private void template(boolean save) {
         if (session.volume() != null) throw new Problem("tool.volume_template");
         var mc = session.mc;
         var stack = mc.player.getMainHandItem();
@@ -62,21 +67,21 @@ final class ToolActions {
                         }));
     }
 
-    private static BlockPos hit() {
+    private BlockPos hit() {
         return session.mc.hitResult instanceof BlockHitResult b
                         && b.getType() == HitResult.Type.BLOCK
                 ? b.getBlockPos()
                 : null;
     }
 
-    private static BlockPos aimed() {
+    private BlockPos aimed() {
         var pos = hit();
         if (pos == null || !Materials.allowed(session.mc.level.getBlockState(pos).getBlock()))
             throw new Problem("draft.aim");
         return pos;
     }
 
-    private static void select(boolean resize) {
+    private void select(boolean resize) {
         if (session.firstCorner() != null) {
             finishBox(session.firstCorner(), aimed());
             return;
@@ -93,7 +98,7 @@ final class ToolActions {
             if (pos == null
                     || session.target().equals(pos)
                     || session.volume() != null && session.volume().box.contains(pos)) {
-                session.stop();
+                editor.stop();
                 editor.say(tr("tool.exited"));
                 return;
             }
@@ -103,7 +108,7 @@ final class ToolActions {
         editor.say(tr("hud.corner_position", session.firstCorner().toShortString()));
     }
 
-    private static void finishBox(BlockPos first, BlockPos second) {
+    private void finishBox(BlockPos first, BlockPos second) {
         if (first.equals(second)) {
             session.reset();
             session.select(first);
@@ -120,7 +125,7 @@ final class ToolActions {
         editor.say(tr("tool.volume", box.min().toShortString(), box.max().toShortString()));
     }
 
-    private static void draw(int corners) {
+    private void draw(int corners) {
         if (session.preview() != null) throw new Problem("tool.back");
         if (session.target() == null) session.select(aimed());
         Draft draft = session.draft;
@@ -129,7 +134,7 @@ final class ToolActions {
         editor.right();
     }
 
-    private static void erase() {
+    private void erase() {
         if (session.target() == null) throw new Problem("tool.no_face");
         var camera = session.mc.gameRenderer.getMainCamera();
         V origin = Coordinates.v(camera.getPosition()).minus(Coordinates.v(session.target()));

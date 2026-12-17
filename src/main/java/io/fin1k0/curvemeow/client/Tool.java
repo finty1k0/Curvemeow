@@ -18,6 +18,8 @@ public final class Tool {
     private static final Editor editor = Editor.INSTANCE;
     private static final EditSession session = editor.session;
 
+    private static final ToolActions actions = new ToolActions(editor);
+    private static final SelectionGrid grid = new SelectionGrid();
     private static boolean held;
 
     @Mod.EventBusSubscriber(
@@ -27,6 +29,7 @@ public final class Tool {
     public static final class Keys {
         @SubscribeEvent
         public static void register(RegisterKeyMappingsEvent e) {
+            GridControls.register(e);
             EditorKeys.register(e);
         }
     }
@@ -36,12 +39,30 @@ public final class Tool {
         if (e.phase != TickEvent.Phase.END) return;
         if (!session.mc.options.keyUse.isDown()) held = false;
         editor.tick();
+        if (!session.enabled()) grid.clear();
     }
 
     @SubscribeEvent
     public static void leave(ClientPlayerNetworkEvent.LoggingOut e) {
-        editor.focus.clear();
-        session.stop();
+        editor.stop();
+        grid.clear();
+    }
+
+    @SubscribeEvent
+    public static void frame(RenderLevelStageEvent e) {
+        if (!session.enabled()
+                || e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        // Sample the very same camera as the overlay, including between game ticks.
+        editor.focus.updateFrame(e.getCamera());
+        var view = EditorView.capture(session, editor.focus);
+        EditorOverlay.render(e, view, grid.cells(session.mc.level, view));
+    }
+
+    @SubscribeEvent
+    public static void hud(RenderGuiEvent.Post e) {
+        if (!session.enabled() || session.mc.screen != null || session.mc.options.hideGui) return;
+        boolean stale = session.volume() != null && !session.volume().current(session.mc.level);
+        EditorHud.draw(e.getGuiGraphics(), EditorView.capture(session, editor.focus), stale);
     }
 
     @SubscribeEvent
@@ -69,7 +90,7 @@ public final class Tool {
         }
         editor.attempt(
                 () ->
-                        ToolActions.use(
+                        actions.use(
                                 kind, mc.player.isShiftKeyDown() || mc.options.keyShift.isDown()));
     }
 }

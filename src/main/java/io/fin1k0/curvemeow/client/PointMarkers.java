@@ -3,7 +3,6 @@ package io.fin1k0.curvemeow.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 
-import io.fin1k0.curvemeow.editor.Draft;
 import io.fin1k0.curvemeow.forge.ClientConfig;
 import io.fin1k0.curvemeow.geometry.V;
 
@@ -28,7 +27,11 @@ final class PointMarkers {
     }
 
     static void render(
-            Draft draft, V offset, PoseStack.Pose pose, BufferBuilder out, float projectionY) {
+            EditorView.Sketch draft,
+            V offset,
+            PoseStack.Pose pose,
+            BufferBuilder out,
+            float projectionY) {
         if (draft.cursor() == null && draft.points().isEmpty() && draft.active() == null) return;
         var markers = new PointMarkers(pose, out, projectionY);
         float previous = RenderSystem.getShaderLineWidth();

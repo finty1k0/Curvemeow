@@ -12,7 +12,7 @@ public final class EditorInput {
         if (!session.enabled() || session.mc.screen != null || action == GLFW_RELEASE) return false;
         if (session.firstCorner() != null) {
             if (key != GLFW_KEY_ESCAPE) return false;
-            session.stop();
+            editor.stop();
             return true;
         }
         boolean shift = (mods & GLFW_MOD_SHIFT) != 0;
@@ -28,27 +28,18 @@ public final class EditorInput {
         }
         Runnable fn =
                 switch (key) {
-                    case GLFW_KEY_ESCAPE ->
-                            () -> {
-                                if (session.draft.locked() || session.draft.node() >= 0)
-                                    session.draft.unlock();
-                                else if (session.preview() != null) session.cancelPreview();
-                                else if (session.target() != null) session.reset();
-                                else session.stop();
-                            };
+                    case GLFW_KEY_ESCAPE -> editor::escape;
                     case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> () -> editor.send(false);
                     case GLFW_KEY_TAB -> editor.previews::cycle;
-                    case GLFW_KEY_BACKSPACE ->
-                            () -> {
-                                if (session.preview() != null) session.cancelPreview();
-                                else session.draft.back();
-                            };
+                    case GLFW_KEY_BACKSPACE -> editor::back;
                     case GLFW_KEY_N -> session.draft::selectNode;
                     case GLFW_KEY_C -> session.draft::toggleCurve;
                     case GLFW_KEY_LEFT, GLFW_KEY_RIGHT ->
-                            () -> editor.move(0, key == GLFW_KEY_LEFT ? -1 : 1);
+                            () -> CursorTargeting.move(session, 0, key == GLFW_KEY_LEFT ? -1 : 1);
                     case GLFW_KEY_UP, GLFW_KEY_DOWN ->
-                            () -> editor.move(shift ? 2 : 1, key == GLFW_KEY_DOWN ? -1 : 1);
+                            () ->
+                                    CursorTargeting.move(
+                                            session, shift ? 2 : 1, key == GLFW_KEY_DOWN ? -1 : 1);
                     default -> null;
                 };
         if (fn == null) return false;

@@ -1,7 +1,6 @@
 package io.fin1k0.curvemeow.client;
 
 import io.fin1k0.curvemeow.diagnostic.Problem;
-import io.fin1k0.curvemeow.editor.SurfaceGrid;
 import io.fin1k0.curvemeow.forge.*;
 import io.fin1k0.curvemeow.forge.CellVersion;
 import io.fin1k0.curvemeow.geometry.*;
@@ -18,7 +17,6 @@ final class VolumeDraft {
     final Selection box;
     final BlockPos first, second;
     final List<CellVersion> versions;
-    private final Map<BlockPos, SurfaceGrid> grids = new HashMap<>();
     private Body base;
 
     VolumeDraft(BlockPos first, BlockPos second, Level level) {
@@ -35,10 +33,6 @@ final class VolumeDraft {
     boolean current(Level level) {
         for (var t : versions) if (!CellVersion.at(level, t.pos()).equals(t)) return false;
         return true;
-    }
-
-    List<Mesh.Edge> grid(BlockPos p, Mesh mesh, int divisions) {
-        return grids.computeIfAbsent(p, k -> new SurfaceGrid()).lines(mesh, divisions);
     }
 
     List<Preview> previews(Level level, List<Face> faces, boolean add) {

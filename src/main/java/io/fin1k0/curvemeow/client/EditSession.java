@@ -18,13 +18,17 @@ import java.util.*;
 final class EditSession {
     final Draft draft = new Draft();
     final Minecraft mc = Minecraft.getInstance();
-    private boolean enabled, pinned, saving;
-    private BlockPos target, hover, firstCorner;
-    private CellVersion original;
-    private UUID pending;
+
+    private record Target(CellVersion version, boolean pinned, VolumeDraft volume) {}
+
+    private record Pending(UUID id, boolean saving) {}
+
+    private boolean enabled;
+    private BlockPos hover, firstCorner;
+    private Target selection;
+    private Pending pending;
     private net.minecraft.client.multiplayer.ClientLevel editingLevel;
     private Preview preview;
-    private VolumeDraft volume;
     private int cycleIndex = -1;
 
     boolean enabled() {
@@ -32,11 +36,11 @@ final class EditSession {
     }
 
     boolean pinned() {
-        return pinned;
+        return selection != null && selection.pinned();
     }
 
     BlockPos target() {
-        return target;
+        return selection == null ? null : selection.version().pos();
     }
 
     BlockPos hover() {
@@ -48,11 +52,11 @@ final class EditSession {
     }
 
     CellVersion original() {
-        return original;
+        return selection == null ? null : selection.version();
     }
 
     UUID pending() {
-        return pending;
+        return pending == null ? null : pending.id();
     }
 
     Preview preview() {
@@ -60,7 +64,7 @@ final class EditSession {
     }
 
     VolumeDraft volume() {
-        return volume;
+        return selection == null ? null : selection.volume();
     }
 
     void hover(BlockPos pos) {
@@ -81,8 +85,7 @@ final class EditSession {
         Wire.send(request);
         enabled = true;
         editingLevel = mc.level;
-        saving = request.action() == Action.SAVE_TEMPLATE;
-        pending = request.id();
+        pending = new Pending(request.id(), request.action() == Action.SAVE_TEMPLATE);
     }
 
     void propose(Preview next) {
@@ -99,12 +102,9 @@ final class EditSession {
 
     void reset() {
         draft.clear();
-        volume = null;
+        selection = null;
         draft.setExtent(V.ONE);
         firstCorner = null;
-        target = null;
-        pinned = false;
-        original = null;
         cancelPreview();
         draft.aim(null);
     }
@@ -118,21 +118,19 @@ final class EditSession {
         reset();
         enabled = false;
         hover = null;
-        saving = false;
         pending = null;
         editingLevel = null;
     }
 
     BlockPos lock() {
-        if (target == null) {
+        if (selection == null) {
             if (hover == null) throw new Problem("draft.aim");
             draft.setGrid(ClientConfig.GRID_RESOLUTION.get());
             enabled = true;
             editingLevel = mc.level;
-            target = hover;
-            original = CellVersion.at(mc.level, target);
+            selection = new Target(CellVersion.at(mc.level, hover), false, null);
         }
-        return target;
+        return target();
     }
 
     Design current() {
@@ -140,22 +138,21 @@ final class EditSession {
     }
 
     void reply(Wire.Reply r) {
-        if (!r.id().equals(pending)) return;
+        if (pending == null || !r.id().equals(pending.id())) return;
+        boolean saving = pending.saving();
         pending = null;
-        if (saving) {
-            saving = false;
-            return;
-        }
+        if (saving) return;
+        var volume = volume();
         if (r.accepted()) {
             if (volume != null && mc.level != null) {
                 selectVolume(new VolumeDraft(volume.first, volume.second, mc.level));
                 return;
             }
-            BlockPos keep = pinned ? target : null;
+            BlockPos keep = pinned() ? target() : null;
             reset();
             if (keep != null && mc.level != null) select(keep);
-        } else if (target != null && r.status() == Wire.Status.CONFLICT) {
-            original = CellVersion.at(mc.level, target);
+        } else if (selection != null && r.status() == Wire.Status.CONFLICT) {
+            selection = new Target(CellVersion.at(mc.level, target()), pinned(), volume);
             cancelPreview();
         }
     }
@@ -176,20 +173,21 @@ final class EditSession {
     }
 
     void select(BlockPos pos) {
+        select(pos, null);
+    }
+
+    private void select(BlockPos pos, VolumeDraft volume) {
         firstCorner = null;
         enabled = true;
         editingLevel = mc.level;
         draft.setGrid(ClientConfig.GRID_RESOLUTION.get());
         hover = pos;
-        target = pos;
-        original = CellVersion.at(mc.level, pos);
-        pinned = true;
+        selection = new Target(CellVersion.at(mc.level, pos), true, volume);
     }
 
     void selectVolume(VolumeDraft next) {
         reset();
-        select(next.box.min());
-        volume = next;
-        draft.setExtent(volume.box.size());
+        select(next.box.min(), next);
+        draft.setExtent(next.box.size());
     }
 }
