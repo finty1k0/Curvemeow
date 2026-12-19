@@ -42,7 +42,7 @@ public final class WorldStorage {
     }
 
     private static void report(ServerLevel l, Exception e) {
-        LogUtils.getLogger().error("CurveMeow storage failure in {}", WorldQueries.dim(l), e);
+        LogUtils.getLogger().error("Curvemeow storage failure in {}", WorldQueries.dim(l), e);
         for (var player : l.players())
             if (player.hasPermissions(2)) player.sendSystemMessage(Messages.text("error.storage"));
     }
@@ -70,7 +70,7 @@ public final class WorldStorage {
                 if (!Materials.allowed(b)
                         || !BuiltInRegistries.BLOCK.getKey(b).toString().equals(value.block())) {
                     LogUtils.getLogger()
-                            .warn("CurveMeow skipped mismatched {} at {}", value.block(), p);
+                            .warn("Curvemeow skipped mismatched {} at {}", value.block(), p);
                     continue;
                 }
                 cells.group(p, value.group());

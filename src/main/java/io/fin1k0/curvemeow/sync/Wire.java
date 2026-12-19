@@ -239,7 +239,7 @@ public final class Wire {
                 client.accept(new Reply(id, dimension, message, status, snapshot, epoch, updates));
             }
         } catch (Exception ex) {
-            com.mojang.logging.LogUtils.getLogger().warn("CurveMeow message rejected", ex);
+            com.mojang.logging.LogUtils.getLogger().warn("Curvemeow message rejected", ex);
         }
     }
 }

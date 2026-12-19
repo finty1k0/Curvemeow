@@ -2,7 +2,7 @@ package io.fin1k0.curvemeow.client;
 
 import static io.fin1k0.curvemeow.forge.ClientConfig.*;
 
-import io.fin1k0.curvemeow.CurveMeow;
+import io.fin1k0.curvemeow.Curvemeow;
 import io.fin1k0.curvemeow.forge.Messages;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,7 +20,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 /** Client preferences opened from Forge's Mods screen. */
 @Mod.EventBusSubscriber(
-        modid = CurveMeow.ID,
+        modid = Curvemeow.ID,
         value = Dist.CLIENT,
         bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SettingsScreen extends Screen {
@@ -33,7 +33,7 @@ public final class SettingsScreen extends Screen {
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         ModList.get()
-                .getModContainerById(CurveMeow.ID)
+                .getModContainerById(Curvemeow.ID)
                 .orElseThrow()
                 .registerExtensionPoint(
                         ConfigScreenFactory.class,

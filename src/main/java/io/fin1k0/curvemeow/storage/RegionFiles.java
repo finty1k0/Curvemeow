@@ -123,7 +123,7 @@ public final class RegionFiles {
             Path tmp = dir.resolve(region.name() + ".restore");
             force(tmp, Files.readAllBytes(backup));
             replace(tmp, path);
-            System.getLogger("CurveMeow")
+            System.getLogger("Curvemeow")
                     .log(System.Logger.Level.WARNING, "Recovered backup " + path);
             return restored;
         }

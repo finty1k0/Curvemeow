@@ -56,7 +56,7 @@ public final class Mpd {
     private Mpd(int version) {
         header =
                 new StringBuilder(
-                        "0 FILE main.ldr\n0 CurveMeow\n"
+                        "0 FILE main.ldr\n0 Curvemeow\n"
                                 + META
                                 + "VERSION "
                                 + version

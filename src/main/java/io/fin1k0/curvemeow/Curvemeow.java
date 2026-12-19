@@ -9,11 +9,11 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
-@Mod(CurveMeow.ID)
-public final class CurveMeow {
+@Mod(Curvemeow.ID)
+public final class Curvemeow {
     public static final String ID = "curvemeow";
 
-    public CurveMeow() {
+    public Curvemeow() {
         var context = FMLJavaModLoadingContext.get();
         context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         ToolKind.register(ID, context.getModEventBus());

@@ -23,7 +23,7 @@ final class Editor {
     void say(String message) {
         if (session.mc.player != null)
             session.mc.player.displayClientMessage(
-                    Component.literal("CurveMeow · " + message), true);
+                    Component.literal("Curvemeow · " + message), true);
     }
 
     void attempt(Runnable fn) {

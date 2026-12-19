@@ -14,7 +14,7 @@ public final class RegionStore implements AutoCloseable {
     private final ExecutorService io =
             Executors.newSingleThreadExecutor(
                     r -> {
-                        Thread t = new Thread(r, "CurveMeow IO");
+                        Thread t = new Thread(r, "Curvemeow IO");
                         t.setDaemon(true);
                         return t;
                     });
