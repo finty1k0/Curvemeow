@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "compatibilityLevel": "JAVA_17",
-  "package": "io.fin1k0.curvemeow.mixin",
+  "package": "io.finty.curvemeow.mixin",
   "refmap": "curvemeow.refmap.json",
   "mixins": [
     "StateMixin",
