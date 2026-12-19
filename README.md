@@ -26,3 +26,9 @@ The decal and the base material share one surface, leaving the shape and collisi
 | Voxel editing | Wood texture and a solid-color decal |
 | --- | --- |
 | ![A single cell selected inside a block](images/voxel-locked.png) | ![An oak texture and a yellow stripe on the front face of a stone block](images/decal-painted.png) |
+
+---
+
+This code was written with AI assistance.
+
+**This is a beta release. Use it with caution and back up your Minecraft worlds.**

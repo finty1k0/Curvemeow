@@ -23,3 +23,8 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 | 体素编辑 | 木板纹理和纯色贴纸 |
 | --- | --- |
 | ![方块内选中的一个小格](images/voxel-locked.png) | ![石头正面的木板纹理和黄色标线](images/decal-painted.png) |
+
+---
+
+部分代码由 AI 辅助编写
+**当前为测试版本，请谨慎使用并注意备份存档数据**
