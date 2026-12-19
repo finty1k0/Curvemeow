@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 English · [简体中文](README.zh-CN.md)
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.5 · [LGPL-3.0-only](LICENSE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.5 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
 
 Curvemeow is a Minecraft mod for cutting and filling individual blocks or an entire selection in Creative mode.
 

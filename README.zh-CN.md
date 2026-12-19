@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 [English](README.md) · 简体中文
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.5 · [LGPL-3.0-only](LICENSE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.5 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
 
 Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支持单个方块和跨方块的整体切补。
 
