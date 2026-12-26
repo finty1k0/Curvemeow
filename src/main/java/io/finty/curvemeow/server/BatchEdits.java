@@ -5,6 +5,8 @@ import static io.finty.curvemeow.forge.WorldQueries.*;
 import io.finty.curvemeow.diagnostic.Problem;
 import io.finty.curvemeow.forge.*;
 import io.finty.curvemeow.forge.CellVersion;
+import io.finty.curvemeow.server.EditHistory.Action;
+import io.finty.curvemeow.server.EditHistory.Transaction;
 import io.finty.curvemeow.templates.*;
 import io.finty.curvemeow.templates.Mpd.Group;
 
@@ -16,8 +18,10 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.*;
 
-/** One bounded undo stack per caller session. All access is on the level thread. */
+/** One bounded undo/redo history per caller session. All access is on the server thread. */
 public final class BatchEdits {
+    public static final int MAX_TARGETS = 256;
+
     public record State(BlockState block, Design design, Group group) {
         public State {
             Objects.requireNonNull(block);
@@ -45,52 +49,55 @@ public final class BatchEdits {
             Map<BlockPos, Snapshot> before,
             Map<BlockPos, State> after) {
         public Plan {
-            before = Map.copyOf(before);
-            after = Map.copyOf(after);
             require(
-                    before.size() <= 256 && before.keySet().containsAll(after.keySet()),
+                    before.size() <= MAX_TARGETS && before.keySet().containsAll(after.keySet()),
                     "Invalid batch targets");
+            before = freeze(before);
+            after = freeze(after);
+        }
+
+        private static <T> Map<BlockPos, T> freeze(Map<BlockPos, T> source) {
+            if (source.keySet().stream().noneMatch(p -> p instanceof BlockPos.MutableBlockPos))
+                return Map.copyOf(source);
+            var copy = new HashMap<BlockPos, T>();
+            source.forEach((p, value) -> copy.put(p.immutable(), value));
+            return Map.copyOf(copy);
         }
     }
 
     /** Binding returned from the verified post-write snapshot, including an empty former group. */
     public record Result(int count, UUID group, List<CellVersion> members) {}
 
-    private record History(Plan reverse, Map<BlockPos, Snapshot> original, UUID group) {
-        Result result() {
-            List<CellVersion> members =
-                    group == null
-                            ? List.of()
-                            : reverse.before.values().stream()
-                                    .filter(
-                                            s ->
-                                                    s.state.group != null
-                                                            && group.equals(s.state.group.id()))
-                                    .map(Snapshot::stamp)
-                                    .sorted(Comparator.comparing(CellVersion::pos))
-                                    .toList();
-            return new Result(reverse.after.size(), group, members);
-        }
-    }
-
-    static final class Conflict extends IllegalArgumentException {
+    public static final class Conflict extends IllegalArgumentException {
         final BlockPos pos;
 
         Conflict(BlockPos p) {
             super("World changed at " + p.toShortString() + ". Refresh preview");
-            pos = p;
+            pos = p.immutable();
+        }
+
+        public BlockPos position() {
+            return pos;
         }
     }
 
-    private final Deque<History> history = new ArrayDeque<>();
+    private final LinkedList<Transaction> history = new LinkedList<>();
+    private final LinkedList<Transaction> future = new LinkedList<>();
     private final int capacity;
+    private final UUID owner;
 
     public BatchEdits() {
         this(8);
     }
 
-    BatchEdits(int capacity) {
+    public BatchEdits(int capacity) {
+        this(capacity, null);
+    }
+
+    BatchEdits(int capacity, UUID owner) {
+        require(capacity > 0, "History capacity must be positive");
         this.capacity = capacity;
+        this.owner = owner;
     }
 
     static Snapshot expected(ServerPlayer player, CellVersion target) {
@@ -135,7 +142,7 @@ public final class BatchEdits {
         return Set.copyOf(positions);
     }
 
-    private static void groups(ServerLevel l, Plan plan) {
+    static void groups(ServerLevel l, Plan plan) {
         Map<UUID, Set<BlockPos>> prior = new HashMap<>(), next = new HashMap<>();
         Map<UUID, Group> sizes = new HashMap<>();
         plan.before.forEach(
@@ -218,7 +225,7 @@ public final class BatchEdits {
     }
 
     // Preflight the entire read set, including unchanged cells, before any world mutation.
-    private static History apply(ServerPlayer player, Plan plan, UUID group) {
+    private static Transaction apply(ServerPlayer player, Plan plan, UUID group, UUID id) {
         require(!plan.after.isEmpty(), "Nothing to change");
         validate(player, plan);
         ServerLevel level = player.serverLevel();
@@ -235,8 +242,12 @@ public final class BatchEdits {
                                 "Block changed during placement");
                         expected.put(p, now);
                     });
-            return new History(
-                    new Plan(plan.dimension, plan.actor, expected, restore), plan.before, group);
+            return new Transaction(
+                    id,
+                    new EditSnapshot(plan.dimension, plan.actor, plan.before),
+                    new EditSnapshot(plan.dimension, plan.actor, expected),
+                    plan.after.keySet(),
+                    group);
         } catch (RuntimeException failure) {
             try {
                 publish(level, restore);
@@ -252,14 +263,27 @@ public final class BatchEdits {
     }
 
     public Result commitTracked(ServerPlayer player, Plan plan, UUID group) {
-        History entry = apply(player, plan, group);
+        EditHistory.checkWrite(player, owner);
+        var entry = apply(player, plan, group, UUID.randomUUID());
         history.push(entry);
         if (history.size() > capacity) history.removeLast();
+        future.clear();
+        EditHistory.publish(player, this, Action.COMMIT, entry);
         return entry.result();
     }
 
+    /** Most recent applied transaction. Inspect its id before requesting a specific undo. */
+    public Optional<Transaction> peekUndo() {
+        return Optional.ofNullable(history.peek());
+    }
+
+    /** Most recent undo, in its applied direction. Redo reverses this transition. */
+    public Optional<Transaction> peekRedo() {
+        return Optional.ofNullable(future.peek());
+    }
+
     int undoSelection(ServerPlayer player, Set<BlockPos> positions) {
-        if (history.isEmpty() || !history.peek().reverse.before.keySet().equals(positions))
+        if (history.isEmpty() || !history.peek().after().cells().keySet().equals(positions))
             throw new Problem("edit.volume_undo");
         return undo(player);
     }
@@ -269,30 +293,69 @@ public final class BatchEdits {
     }
 
     public Result undoTracked(ServerPlayer player) {
-        if (history.isEmpty()
-                || !history.peek().reverse.dimension.equals(dim(player.serverLevel())))
-            throw new Problem("edit.undo");
-        var last = history.peek();
-        var restored = apply(player, last.reverse, last.group);
-        history.pop();
-        // Link only exact predecessor versions. External edits must still invalidate undo.
-        var rebased = new ArrayDeque<History>();
-        for (var h : history) {
-            Plan earlier = h.reverse;
-            var expected = new HashMap<>(earlier.before);
-            if (earlier.dimension.equals(last.reverse.dimension)
-                    && earlier.actor.equals(last.reverse.actor))
-                restored.reverse.before.forEach(
-                        (p, s) -> expected.replace(p, last.original.get(p), s));
-            rebased.add(
-                    new History(
-                            new Plan(earlier.dimension, earlier.actor, expected, earlier.after),
-                            h.original,
-                            h.group));
-        }
-        history.clear();
-        history.addAll(rebased);
+        return replay(player, Action.UNDO, null);
+    }
+
+    /** Reject a stale caller instead of undoing a different edit. */
+    public Result undoTracked(ServerPlayer player, UUID expectedId) {
+        return replay(player, Action.UNDO, Objects.requireNonNull(expectedId));
+    }
+
+    public int redo(ServerPlayer player) {
+        return redoTracked(player).count();
+    }
+
+    public Result redoTracked(ServerPlayer player) {
+        return replay(player, Action.REDO, null);
+    }
+
+    public Result redoTracked(ServerPlayer player, UUID expectedId) {
+        return replay(player, Action.REDO, Objects.requireNonNull(expectedId));
+    }
+
+    private Result replay(ServerPlayer player, Action action, UUID expectedId) {
+        EditHistory.checkWrite(player, owner);
+        var source = action == Action.UNDO ? history : future;
+        var destination = action == Action.UNDO ? future : history;
+        var last = source.peek();
+        if (last == null || !last.after().dimension().equals(dim(player.serverLevel())))
+            throw new Problem(action == Action.UNDO ? "edit.undo" : "edit.redo");
+        require(expectedId == null || expectedId.equals(last.id()), "History entry changed");
+        var restored = apply(player, last.reverse(), last.group(), last.id());
+        source.pop();
+        relink(source, last.before(), restored.after());
+        destination.push(restored);
+        EditHistory.publish(player, this, action, restored);
         return restored.result();
+    }
+
+    /**
+     * After a trusted external undo, reconnect exact predecessors to their new revisions.
+     * Supply the snapshot taken before the external edit. The whole set must already be restored,
+     * including designs, decals, groups and chunk epochs. This never writes the world.
+     *
+     * @return the number of undo and redo entries whose expected revisions changed
+     */
+    public int rebase(ServerPlayer player, EditSnapshot saved) {
+        EditHistory.checkWrite(player, owner);
+        var current = EditSnapshot.capture(player, saved.cells().keySet());
+        var differences = current.restore(saved).after();
+        if (!differences.isEmpty()) throw new Conflict(differences.keySet().iterator().next());
+        return relink(history, saved, current) + relink(future, saved, current);
+    }
+
+    private static int relink(
+            List<Transaction> stack, EditSnapshot previous, EditSnapshot current) {
+        int count = 0;
+        for (var it = stack.listIterator(); it.hasNext(); ) {
+            var entry = it.next();
+            var updated = entry.relink(previous, current);
+            if (entry != updated) {
+                it.set(updated);
+                count++;
+            }
+        }
+        return count;
     }
 
     private static void publish(ServerLevel level, Map<BlockPos, State> next) {

@@ -17,7 +17,6 @@ import net.minecraft.world.level.*;
 import java.util.*;
 
 public final class Edits {
-    private static final Map<ServerPlayer, BatchEdits> history = new WeakHashMap<>();
     private static final Map<ServerPlayer, Map<UUID, Reply>> seen = new WeakHashMap<>();
 
     private static void check(boolean ok, String message, Object... args) {
@@ -46,7 +45,7 @@ public final class Edits {
                     || r.action() == Action.VOLUME_CUT
                     || r.action() == Action.VOLUME_ADD
                     || r.action() == Action.VOLUME_UNDO) return VolumeEdits.execute(player, r);
-            BatchEdits edits = history.computeIfAbsent(player, k -> new BatchEdits(32));
+            BatchEdits edits = EditHistory.ordinary(player);
             if (r.action() == Action.VOXEL) {
                 int count = VoxelEdits.apply(player, r, edits);
                 return new Reply(

@@ -154,6 +154,7 @@
   "curvemeow.edit.unknown": "未知操作",
   "curvemeow.edit.mode": "需要创造模式或维度已变更",
   "curvemeow.edit.undo": "没有可撤销的操作",
+  "curvemeow.edit.redo": "没有可重做的操作",
   "curvemeow.edit.duplicate": "重复格",
   "curvemeow.edit.changed": "受影响格与预览不同",
   "curvemeow.edit.limit": "批次过大",

@@ -16,8 +16,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.*;
 
 final class VolumeEdits {
-    private static final Map<ServerPlayer, BatchEdits> sessions = new WeakHashMap<>();
-
     static Wire.Reply execute(ServerPlayer player, Wire.Request request) {
         var targets = request.targets();
         if (targets.size() < 2) throw new Problem("edit.targets");
@@ -34,7 +32,7 @@ final class VolumeEdits {
             if (fill == null && !snap.state().block().isAir()) fill = snap.state().block();
             before.put(p, snap);
         }
-        var batches = sessions.computeIfAbsent(player, k -> new BatchEdits());
+        var batches = EditHistory.selection(player);
         boolean undo = request.action() == Action.VOLUME_UNDO;
         int count;
         if (undo) count = batches.undoSelection(player, before.keySet());

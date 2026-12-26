@@ -154,6 +154,7 @@
   "curvemeow.edit.unknown": "Unknown operation",
   "curvemeow.edit.mode": "Creative mode required or dimension changed",
   "curvemeow.edit.undo": "Nothing to undo",
+  "curvemeow.edit.redo": "Nothing to redo",
   "curvemeow.edit.duplicate": "Duplicate block",
   "curvemeow.edit.changed": "Affected blocks differ from preview",
   "curvemeow.edit.limit": "Batch too large",
