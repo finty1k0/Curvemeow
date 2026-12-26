@@ -44,11 +44,15 @@ public final class Surgery {
     record Result(Body result, Body region, V seed, boolean positive, List<Tri> cover) {}
 
     static List<Result> solve(Body base, List<Tri> patch, boolean add) {
+        return solve(base, patch, add, new FaceTrace(base));
+    }
+
+    static List<Result> solve(Body base, List<Tri> patch, boolean add, FaceTrace sources) {
         List<Tri> skin = new ArrayList<>(base.triangles()), cap = new ArrayList<>(patch);
         for (Tri t : cap)
             if (base.contains(t.center()) == add)
                 throw new Problem(add ? "geometry.inside" : "geometry.outside");
-        PatchJunctions.conform(cap);
+        PatchJunctions.conform(cap, sources);
         // Even a shared edge can lie on the skin, e.g. the bottom of a V-shaped cut.
         // Leave free edges open instead of extending them to the boundary.
         Map<V, Boolean> surface = new HashMap<>();
@@ -62,17 +66,17 @@ public final class Surgery {
         var rim = new LinkedHashSet<Edge>();
         for (Edge e : seams) {
             if (!onSurface(base, e.a().plus(e.b()).mul(.5))) continue;
-            insert(skin, e.a());
-            insert(skin, e.b());
+            insert(skin, e.a(), sources);
+            insert(skin, e.b(), sources);
             rim.add(e);
         }
         Map<V, Set<V>> neighbors = new HashMap<>();
         for (Tri t : skin)
             for (Edge e : edges(t))
                 neighbors.computeIfAbsent(e.a(), k -> new LinkedHashSet<>()).add(e.b());
-        for (Edge e : seams) if (followSkin(neighbors, cap, e)) rim.remove(e);
-        for (Edge e : rim) trace(skin, cap, e);
-        return Regions.find(base, skin, cap, add);
+        for (Edge e : seams) if (followSkin(neighbors, cap, e, sources)) rim.remove(e);
+        for (Edge e : rim) trace(skin, cap, e, sources);
+        return Regions.find(base, skin, cap, add, sources);
     }
 
     private static boolean onSurface(Body base, V point) {
@@ -117,24 +121,24 @@ public final class Surgery {
         return v.cross(d).sq() < EPS * EPS * d.sq() && v.dot(d) >= 0 && v.dot(d) <= d.sq();
     }
 
-    private static void insert(List<Tri> skin, V p) {
+    private static void insert(List<Tri> skin, V p, FaceTrace sources) {
         for (Tri t : skin) if (t.points().contains(p)) return;
         for (int i = 0; i < skin.size(); i++) {
             Tri t = skin.get(i);
             if (!on(t, p)) continue;
             for (Edge e : edges(t))
                 if (between(e, p)) {
-                    split(skin, e, p);
+                    split(skin, e, p, sources);
                     return;
                 }
             skin.remove(i);
-            for (Edge e : edges(t)) skin.add(new Tri(e.a(), e.b(), p));
+            for (Edge e : edges(t)) skin.add(sources.inherit(t, new Tri(e.a(), e.b(), p)));
             return;
         }
         throw new Problem("geometry.boundary", p);
     }
 
-    private static void split(List<Tri> ts, Edge edge, V p) {
+    private static void split(List<Tri> ts, Edge edge, V p, FaceTrace sources) {
         int before = ts.size();
         if (before >= Body.LIMIT) throw new Problem("geometry.limit");
         for (int i = before - 1; i >= 0; i--) {
@@ -142,8 +146,8 @@ public final class Surgery {
             for (Edge e : edges(t))
                 if (e.key().equals(edge.key())) {
                     V c = t.a().equals(e.a()) ? t.c() : t.b().equals(e.a()) ? t.a() : t.b();
-                    ts.set(i, new Tri(e.a(), p, c));
-                    ts.add(new Tri(p, e.b(), c));
+                    ts.set(i, sources.inherit(t, new Tri(e.a(), p, c)));
+                    ts.add(sources.inherit(t, new Tri(p, e.b(), c)));
                     break;
                 }
         }
@@ -152,7 +156,8 @@ public final class Surgery {
 
     // A previous cut and integer grid split may both round the same seam. Prefer
     // a complete edge chain on that skin over recutting microscopic slivers.
-    private static boolean followSkin(Map<V, Set<V>> neighbors, List<Tri> cap, Edge segment) {
+    private static boolean followSkin(
+            Map<V, Set<V>> neighbors, List<Tri> cap, Edge segment, FaceTrace sources) {
         V a = segment.a(), b = segment.b(), d = b.minus(a);
         var previous = new HashMap<V, V>();
         var queue = new ArrayDeque<V>();
@@ -168,7 +173,7 @@ public final class Surgery {
                 previous.put(p, from);
                 if (p.equals(b)) {
                     for (V end = b; !previous.get(end).equals(a); end = previous.get(end))
-                        split(cap, new Edge(a, end), previous.get(end));
+                        split(cap, new Edge(a, end), previous.get(end), sources);
                     return true;
                 }
                 queue.add(p);
@@ -179,7 +184,7 @@ public final class Surgery {
 
     // Follow a rim segment through the old triangulation. Both sides receive the same snapped
     // vertex.
-    private static void trace(List<Tri> skin, List<Tri> cap, Edge segment) {
+    private static void trace(List<Tri> skin, List<Tri> cap, Edge segment, FaceTrace sources) {
         V start = segment.a(), end = segment.b();
         for (int step = 0; step < 2048; step++) {
             Edge remaining = new Edge(start, end);
@@ -216,9 +221,9 @@ public final class Surgery {
             }
             if (next == null || next.equals(start)) throw new Problem("geometry.unjoined", start);
             if (crossed != null && !next.equals(crossed.a()) && !next.equals(crossed.b()))
-                split(skin, crossed, next);
+                split(skin, crossed, next, sources);
             if (next.equals(end)) return;
-            split(cap, remaining, next);
+            split(cap, remaining, next, sources);
             start = next;
         }
         throw new Problem("geometry.iterations");

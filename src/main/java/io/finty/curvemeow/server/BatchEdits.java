@@ -22,7 +22,11 @@ import java.util.*;
 public final class BatchEdits {
     public static final int MAX_TARGETS = 256;
 
-    public record State(BlockState block, Design design, Group group) {
+    public record State(BlockState block, Design design, Group group, Surface.Binding surface) {
+        public State(BlockState block, Design design, Group group) {
+            this(block, design, group, null);
+        }
+
         public State {
             Objects.requireNonNull(block);
             if (design == null) design = Design.CUBE;
@@ -32,7 +36,7 @@ public final class BatchEdits {
         }
 
         public State grouped(Group g) {
-            return new State(block, design, g);
+            return new State(block, design, g, surface);
         }
     }
 
@@ -132,7 +136,14 @@ public final class BatchEdits {
                                 && stored.block().equals(version.block())
                                 && Objects.equals(stored.group(), group),
                 "Mismatched storage at " + p);
-        return new Snapshot(new State(l.getBlockState(p), current(l, p), group), version);
+        var cell = Cells.of(l).at(p);
+        return new Snapshot(
+                new State(
+                        l.getBlockState(p),
+                        current(l, p),
+                        group,
+                        cell == null ? null : cell.surface()),
+                version);
     }
 
     public static Set<BlockPos> members(ServerLevel l, UUID id) {
@@ -200,6 +211,11 @@ public final class BatchEdits {
             if (!read(player, p).equals(e.getValue())) throw new Conflict(p);
             State old = e.getValue().state, target = plan.after.get(p);
             if (target == null) continue;
+            if (target.surface != null)
+                require(
+                        !target.design.equals(Design.CUBE)
+                                && target.surface.matches(Coordinates.v(p), target.design),
+                        "Invalid surface member");
             require(
                     old.block.is(Blocks.AIR)
                             || target.block.is(Blocks.AIR)
@@ -264,12 +280,31 @@ public final class BatchEdits {
 
     public Result commitTracked(ServerPlayer player, Plan plan, UUID group) {
         EditHistory.checkWrite(player, owner);
+        plan = preserveUnchangedSurfaces(plan);
         var entry = apply(player, plan, group, UUID.randomUUID());
         history.push(entry);
         if (history.size() > capacity) history.removeLast();
         future.clear();
         EditHistory.publish(player, this, Action.COMMIT, entry);
         return entry.result();
+    }
+
+    // Preserve links on paint, material or group changes. Replay restores exact captured states.
+    private static Plan preserveUnchangedSurfaces(Plan plan) {
+        Map<BlockPos, State> revised = null;
+        for (var e : plan.after.entrySet()) {
+            var p = e.getKey();
+            var state = e.getValue();
+            var previous = plan.before.get(p).state;
+            if (previous.surface == null
+                    || state.surface != null
+                    || state.design.equals(Design.CUBE)
+                    || !previous.design.shape().mesh().equals(state.design.shape().mesh()))
+                continue;
+            if (revised == null) revised = new HashMap<>(plan.after);
+            revised.put(p, new State(state.block, state.design, state.group, previous.surface));
+        }
+        return revised == null ? plan : new Plan(plan.dimension, plan.actor, plan.before, revised);
     }
 
     /** Most recent applied transaction. Inspect its id before requesting a specific undo. */
@@ -330,8 +365,8 @@ public final class BatchEdits {
     }
 
     /**
-     * After a trusted external undo, reconnect exact predecessors to their new revisions.
-     * Supply the snapshot taken before the external edit. The whole set must already be restored,
+     * After a trusted external undo, reconnect exact predecessors to their new revisions. Supply
+     * the snapshot taken before the external edit. The whole set must already be restored,
      * including designs, decals, groups and chunk epochs. This never writes the world.
      *
      * @return the number of undo and redo entries whose expected revisions changed
@@ -370,7 +405,8 @@ public final class BatchEdits {
                                         : new Cells.Cell(
                                                 s.block.getBlock(),
                                                 s.design,
-                                                cells.revision(p) + 1)));
+                                                cells.revision(p) + 1,
+                                                s.surface)));
         next.forEach((p, s) -> WorldSync.place(level, p, s.block));
         next.forEach((p, s) -> cells.group(p, s.group));
         WorldSync.publish(level, changes);

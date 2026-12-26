@@ -53,7 +53,7 @@ final class GridClip {
 
     // For grid-aligned walls, cut polygons on all divider planes before choosing any
     // diagonals. At a three-way crossing both planes then get the exact same vertex.
-    static void alignWalls(List<Tri> walls) {
+    static void alignWalls(List<Tri> walls, FaceTrace sources) {
         List<Set<BigInteger>> planes = List.of(new TreeSet<>(), new TreeSet<>(), new TreeSet<>());
         for (Tri t : walls) {
             int i = 0;
@@ -95,7 +95,7 @@ final class GridClip {
             for (var polygon : polygons) {
                 var pts = polygon.stream().map(Point::snap).distinct().toList();
                 for (int i = 2; i < pts.size(); i++)
-                    result.add(new Tri(pts.get(0), pts.get(i - 1), pts.get(i)));
+                    result.add(sources.inherit(t, new Tri(pts.get(0), pts.get(i - 1), pts.get(i))));
             }
             if (result.size() > 8192) throw new Problem("geometry.faces");
         }

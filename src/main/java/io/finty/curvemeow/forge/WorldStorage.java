@@ -76,7 +76,10 @@ public final class WorldStorage {
                 cells.group(p, value.group());
                 if (value.design().equals(io.finty.curvemeow.templates.Design.CUBE))
                     cells.update(p, null, value.revision());
-                else cells.put(p, new Cells.Cell(b, value.design(), value.revision()));
+                else
+                    cells.put(
+                            p,
+                            new Cells.Cell(b, value.design(), value.revision(), value.surface()));
             }
         } catch (RuntimeException e) {
             report(l, e);
@@ -106,7 +109,8 @@ public final class WorldStorage {
                                             c == null
                                                     ? io.finty.curvemeow.templates.Design.CUBE
                                                     : c.design(),
-                                            group);
+                                            group,
+                                            c == null ? null : c.surface());
                     store.change(region(l, p), Coordinates.v(p), entry);
                 });
     }

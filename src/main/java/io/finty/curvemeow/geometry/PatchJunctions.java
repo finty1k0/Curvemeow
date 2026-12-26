@@ -25,9 +25,9 @@ final class PatchJunctions {
 
     private record Split(V point, Edge edge) {}
 
-    static void conform(List<Tri> walls) {
+    static void conform(List<Tri> walls, FaceTrace sources) {
         if (walls.size() < 2) return;
-        GridClip.alignWalls(walls);
+        GridClip.alignWalls(walls, sources);
         int budget = 8000000;
         for (int pass = 0; pass < 128; pass++) {
             List<Piece> parts = new ArrayList<>(walls.size());
@@ -65,7 +65,12 @@ final class PatchJunctions {
             synchronizeEdges(walls, splits);
             for (int i = 0; i < splits.length; i++)
                 if (splits[i] != null) {
+                    Tri parent = walls.get(i);
+                    int first = walls.size();
                     split(walls, i, splits[i]);
+                    sources.inherit(parent, walls.get(i));
+                    for (int j = first; j < walls.size(); j++)
+                        sources.inherit(parent, walls.get(j));
                     if (walls.size() > 8192) throw new Problem("geometry.faces");
                 }
         }

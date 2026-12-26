@@ -17,12 +17,22 @@ public final class BodyPartition {
     }
 
     private final Map<V, Mesh> cells = new TreeMap<>();
+    private final Map<V, Face> sources = new TreeMap<>();
+    private final FaceTrace trace;
     private int count;
 
-    private BodyPartition() {}
+    private BodyPartition(Body body) {
+        trace = new FaceTrace(body);
+    }
+
+    public record Parts(Map<V, Mesh> cells, Map<V, Face> sources) {}
 
     public static Map<V, Mesh> split(Body body) {
-        BodyPartition compiler = new BodyPartition();
+        return indexed(body).cells();
+    }
+
+    public static Parts indexed(Body body) {
+        BodyPartition compiler = new BodyPartition(body);
         var vertices = body.triangles().stream().flatMap(t -> t.points().stream()).toList();
         V lo = min(vertices).floor(), hi = max(vertices).mul(-1).floor().mul(-1);
         compiler.divide(body.triangles(), 0, lo, hi);
@@ -30,7 +40,9 @@ public final class BodyPartition {
         check(
                 Math.abs(sum - body.volume()) <= 1e-5 * Math.max(1, body.volume()),
                 "geometry.partition");
-        return Collections.unmodifiableMap(compiler.cells);
+        return new Parts(
+                Collections.unmodifiableMap(compiler.cells),
+                Collections.unmodifiableMap(compiler.sources));
     }
 
     private void divide(List<Tri> skin, int axis, V lower, V upper) {
@@ -43,6 +55,21 @@ public final class BodyPartition {
             var local = skin.stream().map(t -> t.map(p -> p.minus(key))).toList();
             Mesh mesh = new Mesh(local, true, 0);
             if (local.stream().allMatch(BodyPartition::boundary)) mesh = Mesh.CUBE;
+            else {
+                // Ignore voxel walls and partition caps. A junction or surviving untracked
+                // interior surface makes the whole block independent.
+                Face owner = null;
+                for (int i = 0; i < skin.size(); i++) {
+                    if (boundary(local.get(i))) continue;
+                    var face = trace.source(skin.get(i));
+                    if (face == null || owner != null && owner != face) {
+                        owner = null;
+                        break;
+                    }
+                    owner = face;
+                }
+                if (owner != null) sources.put(key, owner);
+            }
             count += mesh.triangles().size();
             check(count <= 32768 && cells.put(key, mesh) == null, "geometry.partition_limit");
             return;
@@ -88,24 +115,24 @@ public final class BodyPartition {
                     right.add(hit);
                 }
             }
-            emit(left, low);
-            emit(right, high);
+            emit(left, low, t);
+            emit(right, high, t);
         }
         new Sections(axis, plane, low).close(low, high);
         divide(low, axis, lower, put(upper, axis, plane));
         divide(high, axis, put(lower, axis, plane), upper);
     }
 
-    private static void emit(List<V> polygon, List<Tri> out) {
+    private void emit(List<V> polygon, List<Tri> out, Tri parent) {
         // Canonical diagonal even when a previously generated cap is traversed backwards.
         List<V> loop = new ArrayList<>(new LinkedHashSet<>(polygon));
         if (loop.size() < 3) return;
         Collections.rotate(loop, -loop.indexOf(Collections.min(loop)));
         for (int i = 2; i < loop.size(); i++)
-            out.add(new Tri(loop.get(0), loop.get(i - 1), loop.get(i)));
+            out.add(trace.inherit(parent, new Tri(loop.get(0), loop.get(i - 1), loop.get(i))));
     }
 
-    private static boolean boundary(Tri t) {
+    public static boolean boundary(Tri t) {
         for (int i = 0; i < 3; i++) {
             double x = t.a().get(i);
             if ((x == 0 || x == 1) && t.b().get(i) == x && t.c().get(i) == x) return true;

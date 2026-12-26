@@ -75,6 +75,7 @@ public final class Edits {
                 check(before.put(t.pos(), snap) == null, "edit.duplicate");
             }
             Map<BlockPos, Design> changes;
+            var surfaces = new HashMap<BlockPos, Surface>();
             if (r.action() == Action.DECAL) {
                 var p = versions.get(0).pos();
                 changes = Map.of(p, DecalEdits.resolve(r, before).get(p).design());
@@ -100,14 +101,24 @@ public final class Edits {
                             List.of());
                 }
                 changes = Map.of(pos, TemplateData.read(stack).apply(current));
-            } else changes = EditOperations.resolve(l, r);
+            } else changes = EditOperations.resolve(l, r, surfaces);
             check(changes.keySet().equals(before.keySet()), "edit.changed");
             var after = new LinkedHashMap<BlockPos, BatchEdits.State>();
             changes.forEach(
                     (p, d) ->
                             after.put(
                                     p,
-                                    new BatchEdits.State(before.get(p).state().block(), d, null)));
+                                    new BatchEdits.State(
+                                            before.get(p).state().block(),
+                                            d,
+                                            null,
+                                            surfaces.containsKey(p)
+                                                    ? surfaces.get(p)
+                                                            .bind(
+                                                                    io.finty.curvemeow.forge
+                                                                            .Coordinates.v(p),
+                                                                    d)
+                                                    : null)));
             int count =
                     edits.commit(
                             player, new BatchEdits.Plan(dim(l), player.getUUID(), before, after));

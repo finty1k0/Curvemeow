@@ -34,7 +34,7 @@ final class VoxelGeometry {
             V q = p.plus(dx.mul(i));
             List<V> loop = List.of(q, q.plus(dx), q.plus(dx).plus(dy), q.plus(dy));
             if (f == null) {
-                solid.prism(loop, a, b, rise);
+                solid.prism(loop, a, b, rise, null);
                 continue;
             }
             double h0 = f.height(q.get(a)), h1 = f.height(q.plus(dx).get(a));
@@ -43,8 +43,8 @@ final class VoxelGeometry {
                 if (f.positive()) low = f.add();
                 else high = f.add();
             }
-            if (low) solid.prism(Solid.clipped(loop, a, b, h0, h1, false), a, b, rise);
-            if (high) solid.prism(Solid.clipped(loop, a, b, h0, h1, true), a, b, rise);
+            if (low) solid.clippedPrism(loop, a, b, h0, h1, false, rise, edited);
+            if (high) solid.clippedPrism(loop, a, b, h0, h1, true, rise, edited);
         }
     }
 }

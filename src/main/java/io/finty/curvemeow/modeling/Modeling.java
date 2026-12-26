@@ -15,13 +15,13 @@ public final class Modeling {
         if (profile == null && voxels.size() * g * g * g == d.x() * d.y() * d.z())
             return Body.box(lo, hi);
         if (g < .25 && profile == null) return new Body(VoxelMesh.triangles(voxels, (int) (1 / g)));
-        var solid = new Solid(V.ZERO);
+        var solid = new Solid(V.ZERO, profile == null ? null : profile.surface());
         var cells = VoxelGeometry.candidates(size, g, voxels, profile);
         check(
                 (long) cells.size() * (profile == null ? 1 : profile.slices(g)) <= 65536,
                 "Too many base prisms");
         for (V p : cells) VoxelGeometry.voxel(solid, p, g, profile, voxels.contains(p));
-        return new Body(solid.triangles());
+        return new Body(solid.triangles(), solid.sources);
     }
 
     private static void bounds(V size, V p) {
@@ -62,8 +62,15 @@ public final class Modeling {
 
     /** Unedited voxels and profiles can be compiled locally without building a global skin. */
     public static Map<V, Mesh> blocks(V size, double g, Set<V> voxels, Profile f) {
+        return indexed(size, g, voxels, f).cells();
+    }
+
+    public static BodyPartition.Parts indexed(V size, double g, Set<V> voxels, Profile f) {
         validate(size, g, voxels);
-        if (g < .25 && f == null) return VoxelMesh.blocks(voxels, g);
+        if (g < .25 && f == null)
+            return new BodyPartition.Parts(VoxelMesh.blocks(voxels, g), Map.of());
+        var sources = new TreeMap<V, Face>();
+        Face surface = f == null ? null : f.surface();
         Map<V, Mesh> out = new TreeMap<>();
         int total = 0;
         Set<V> candidates = candidates(size, g, voxels, f);
@@ -79,10 +86,12 @@ public final class Modeling {
             try {
                 if (!cut && cell.getValue().size() * g * g * g == 1) mesh = Mesh.CUBE;
                 else {
-                    Solid solid = new Solid(key);
+                    Solid solid = new Solid(key, surface);
                     for (V p : cell.getValue())
                         voxel(solid, p, g, cut ? f : null, voxels.contains(p));
                     mesh = solid.build();
+                    if (mesh != null && mesh != Mesh.CUBE && !solid.sources.isEmpty())
+                        sources.put(key, surface);
                 }
             } catch (IllegalArgumentException ex) {
                 throw new IllegalArgumentException("At " + key + " / " + ex.getMessage());
@@ -92,6 +101,7 @@ public final class Modeling {
             check(total <= 32768, "Maximum 32768 triangles per batch");
             out.put(key, mesh);
         }
-        return Collections.unmodifiableMap(out);
+        return new BodyPartition.Parts(
+                Collections.unmodifiableMap(out), Collections.unmodifiableMap(sources));
     }
 }

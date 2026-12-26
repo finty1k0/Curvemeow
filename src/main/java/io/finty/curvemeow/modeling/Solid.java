@@ -10,17 +10,39 @@ import java.util.*;
 final class Solid {
     private final Map<Set<V>, List<V>> skin = new LinkedHashMap<>();
     private final V block;
+    private final Face source;
+    private final Set<List<V>> profiled = Collections.newSetFromMap(new IdentityHashMap<>());
+    final Map<Tri, Face> sources = new IdentityHashMap<>();
 
-    Solid(V block) {
+    Solid(V block, Face source) {
         this.block = block;
+        this.source = source;
     }
 
     private void emit(List<V> polygon) {
-        var key = Set.copyOf(polygon);
-        if (skin.remove(key) == null) skin.put(key, polygon);
+        emit(polygon, false);
     }
 
-    static List<V> clipped(List<V> loop, int a, int b, double h0, double h1, boolean above) {
+    private void emit(List<V> polygon, boolean profile) {
+        var key = Set.copyOf(polygon);
+        var prior = skin.remove(key);
+        if (prior != null) profiled.remove(prior);
+        else {
+            skin.put(key, polygon);
+            if (profile) profiled.add(polygon);
+        }
+    }
+
+    void clippedPrism(
+            List<V> loop,
+            int a,
+            int b,
+            double h0,
+            double h1,
+            boolean above,
+            V rise,
+            boolean edited) {
+        var border = edited && source != null ? new HashSet<V>() : null;
         double x = loop.get(0).get(a);
         List<V> result = new ArrayList<>();
         V prev = loop.get(loop.size() - 1);
@@ -30,15 +52,17 @@ final class Solid {
             if (last * next < 0) {
                 V hit = prev.plus(p.minus(prev).mul(last / (last - next))).snap();
                 result.add(hit);
+                if (border != null) border.add(hit);
             }
+            if (next == 0 && border != null) border.add(p);
             if (above ? next >= 0 : next <= 0) result.add(p);
             prev = p;
             last = next;
         }
-        return result.stream().distinct().toList();
+        prism(result.stream().distinct().toList(), a, b, rise, border);
     }
 
-    void prism(List<V> polygon, int a, int b, V rise) {
+    void prism(List<V> polygon, int a, int b, V rise, Set<V> border) {
         if (polygon.size() < 3) return;
         List<V> bottom = new ArrayList<>(polygon);
         if ((a + 1) % 3 == b) Collections.reverse(bottom);
@@ -46,7 +70,11 @@ final class Solid {
         var top = new ArrayList<>(bottom.stream().map(p -> p.plus(rise)).toList());
         for (int i = 0; i < bottom.size(); i++) {
             int j = (i + 1) % bottom.size();
-            emit(List.of(bottom.get(j), bottom.get(i), top.get(i), top.get(j)));
+            emit(
+                    List.of(bottom.get(j), bottom.get(i), top.get(i), top.get(j)),
+                    border != null
+                            && border.contains(bottom.get(i))
+                            && border.contains(bottom.get(j)));
         }
         Collections.reverse(top);
         emit(top);
@@ -56,9 +84,11 @@ final class Solid {
         List<Tri> triangles = new ArrayList<>();
         for (List<V> loop : skin.values()) {
             V first = loop.get(0).minus(block);
-            for (int i = 2; i < loop.size(); i++)
-                triangles.add(
-                        new Tri(first, loop.get(i - 1).minus(block), loop.get(i).minus(block)));
+            for (int i = 2; i < loop.size(); i++) {
+                var t = new Tri(first, loop.get(i - 1).minus(block), loop.get(i).minus(block));
+                triangles.add(t);
+                if (profiled.contains(loop)) sources.put(t, source);
+            }
         }
         return triangles;
     }

@@ -15,7 +15,8 @@ final class Regions {
     private double volume;
     private boolean selectable;
 
-    static List<Surgery.Result> find(Body base, List<Tri> skin, List<Tri> cap, boolean add) {
+    static List<Surgery.Result> find(
+            Body base, List<Tri> skin, List<Tri> cap, boolean add, FaceTrace sources) {
         var fans = new FaceFans(skin, cap, add);
         Map<Integer, Regions> groups = new LinkedHashMap<>();
         for (int i = 0; i < skin.size(); i++) {
@@ -29,7 +30,7 @@ final class Regions {
             int a = fans.root(index++), b = fans.root(index++);
             if (a == b) continue;
             groups.computeIfAbsent(a, k -> new Regions()).wall(t);
-            groups.computeIfAbsent(b, k -> new Regions()).wall(t.flip());
+            groups.computeIfAbsent(b, k -> new Regions()).wall(sources.inherit(t, t.flip()));
         }
         List<Regions> outside = new ArrayList<>(), holes = new ArrayList<>();
         for (Regions part : groups.values()) {
@@ -61,8 +62,8 @@ final class Regions {
             if (base.contains(seed) == add) continue;
             var kept = new ArrayList<Tri>();
             for (Tri t : skin) if (!part.contact.contains(t)) kept.add(t);
-            for (Tri t : part.cover) kept.add(add ? t : t.flip());
-            Body solid = new Body(kept);
+            for (Tri t : part.cover) kept.add(add ? t : sources.inherit(t, t.flip()));
+            Body solid = new Body(kept, sources.retained(kept));
             if (Math.abs(solid.volume() - base.volume() - (add ? 1 : -1) * region.volume())
                     > 1e-5 * Math.max(1, base.volume())) throw new Problem("geometry.volume");
             results.add(

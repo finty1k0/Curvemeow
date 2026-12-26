@@ -7,6 +7,7 @@ import io.finty.curvemeow.geometry.*;
 import io.finty.curvemeow.modeling.BodyPartition;
 import io.finty.curvemeow.sync.*;
 import io.finty.curvemeow.templates.Design;
+import io.finty.curvemeow.templates.Surface;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +55,9 @@ final class VolumeEdits {
                             .filter(c -> c.seed().equals(patch.seed()))
                             .findFirst()
                             .orElseThrow(() -> new Problem("history.seed"));
-            var result = BodyPartition.split(choice.result());
+            var split = BodyPartition.indexed(choice.result());
+            var result = split.cells();
+            var sources = new IdentityHashMap<Face, Surface>();
             var region = BodyPartition.split(choice.region());
             var after = new LinkedHashMap<BlockPos, BatchEdits.State>();
             for (V offset : region.keySet()) {
@@ -73,7 +76,22 @@ final class VolumeEdits {
                                 ? Design.CUBE
                                 : new Design(new Form(mesh), List.of());
                 if (mesh != null) design = old.design().reshape(design.shape(), List.of());
-                var next = new BatchEdits.State(block, design, null);
+                Face face = split.sources().get(offset);
+                Surface.Binding link = null;
+                if (old.design().shape().mesh().equals(design.shape().mesh())) link = old.surface();
+                else if (face != null)
+                    link =
+                            sources.computeIfAbsent(
+                                            face,
+                                            f ->
+                                                    Surface.create(
+                                                            Coordinates.v(selection.min()),
+                                                            f,
+                                                            add
+                                                                    ? Surface.Kind.ADD
+                                                                    : Surface.Kind.CUT))
+                                    .bind(Coordinates.v(p), design);
+                var next = new BatchEdits.State(block, design, null, link);
                 if (!next.equals(old)) after.put(p, next);
             }
             count =

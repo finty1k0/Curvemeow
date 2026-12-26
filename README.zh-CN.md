@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 [English](README.md) · 简体中文
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.6 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.7 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
 
 Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支持单个方块和跨方块的整体切补。
 
@@ -23,6 +23,12 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 | 体素编辑 | 木板纹理和纯色贴纸 |
 | --- | --- |
 | ![方块内选中的一个小格](images/voxel-locked.png) | ![石头正面的木板纹理和黄色标线](images/decal-painted.png) |
+
+## 曲面覆盖索引
+
+新建的跨格曲面可记录共享 ID、世界坐标原点和原始控制点。多张面共同影响的交界格独立保存。单独改形只排除对应格，原曲面和其他成员保持不变。贴纸、分组变化保留关联，撤销和重做会随方块恢复关联。
+
+区域 MPD 仍保存完整逐格几何。`0 CM_SURFACE_1` 可选注释记录本区域内的有效范围和几何校验值。最后一格脱离后，存盘时自动省略空索引。无效或缺失的关联不会改变外形和碰撞。旧存档不按几何外观推测归属。旧版本可以忽略注释，但重新存盘时会丢失索引。
 
 ---
 

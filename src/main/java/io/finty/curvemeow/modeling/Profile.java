@@ -2,12 +2,30 @@ package io.finty.curvemeow.modeling;
 
 import static io.finty.curvemeow.modeling.Grid.*;
 
+import io.finty.curvemeow.geometry.Face;
 import io.finty.curvemeow.geometry.V;
 
 import java.util.*;
 
 /** Signed world-axis offsets at t=0, 1/2 and 1. Evaluated before block partitioning. */
 public record Profile(Facet face, int axis, double start, double middle, double end) {
+    /** The three profile samples swept across the original facet, in QUAD9 node order. */
+    public Face surface() {
+        var nodes = new ArrayList<V>();
+        for (int i : new int[] {0, 2, 8, 6, 1, 5, 7, 3, 4}) {
+            double x = face.lo().get(axis) + length() * (i % 3) * .5;
+            double across =
+                    face.lo().get(across())
+                            + (face.hi().get(across()) - face.lo().get(across())) * (i / 3) * .5;
+            nodes.add(
+                    along(axis, x)
+                            .plus(along(across(), across))
+                            .plus(along(normal(), height(x)))
+                            .snap());
+        }
+        return new Face(nodes, 2);
+    }
+
     public int normal() {
         return face.axis();
     }

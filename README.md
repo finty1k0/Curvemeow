@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 English · [简体中文](README.zh-CN.md)
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.6 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.5.7 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
 
 Curvemeow is a Minecraft mod for cutting and filling individual blocks or an entire selection in Creative mode.
 
@@ -26,6 +26,12 @@ The decal and the base material share one surface, leaving the shape and collisi
 | Voxel editing | Wood texture and a solid-color decal |
 | --- | --- |
 | ![A single cell selected inside a block](images/voxel-locked.png) | ![An oak texture and a yellow stripe on the front face of a stone block](images/decal-painted.png) |
+
+## Surface coverage
+
+New cross-block edits can retain a shared surface ID, integer world origin and original face controls. A cell with mixed sources stays independent. Reshaping a single cell removes its association without changing the rest of the surface. Paint and group changes keep the link. Undo and redo restore it with the block.
+
+Region MPDs still contain complete per-block geometry. Optional `0 CM_SURFACE_1` comments store each region's share of the coverage with geometry checksums. Empty sets disappear on save. Missing or invalid links do not change the shape or collision. Existing worlds load without inferred links. Older versions can ignore the comments and lose them on resave.
 
 ---
 

@@ -5,11 +5,16 @@ import io.finty.curvemeow.diagnostic.Problem;
 import java.util.*;
 
 /** Immutable working solid. Only a local Mesh can enter a Form, template or world cell. */
-public record Body(List<Tri> triangles) {
+public record Body(List<Tri> triangles, Map<Tri, Face> sources) {
     public static final int LIMIT = 32768;
+
+    public Body(List<Tri> triangles) {
+        this(triangles, Map.of());
+    }
 
     public Body {
         triangles = List.copyOf(triangles);
+        sources = Map.copyOf(sources);
         if (triangles.isEmpty() || triangles.size() > LIMIT)
             throw new Problem("geometry.triangles", triangles.size());
         for (Tri t : triangles) for (V p : t.points()) check(p);
@@ -37,9 +42,10 @@ public record Body(List<Tri> triangles) {
     public record Choice(Body result, Body region, V seed) {}
 
     public List<Choice> choices(boolean add, List<Face> faces) {
-        List<Tri> patch = Form.tessellate(faces, new ArrayList<>());
+        var trace = new FaceTrace(this);
+        List<Tri> patch = Form.tessellate(faces, new ArrayList<>(), trace);
         for (Tri t : patch) for (V p : t.points()) check(p);
-        return Surgery.solve(this, patch, add).stream()
+        return Surgery.solve(this, patch, add, trace).stream()
                 .map(r -> new Choice(r.result(), r.region(), r.seed()))
                 .toList();
     }

@@ -4,6 +4,7 @@ import static io.finty.curvemeow.forge.WorldQueries.*;
 import static io.finty.curvemeow.sync.Wire.*;
 
 import io.finty.curvemeow.diagnostic.Problem;
+import io.finty.curvemeow.forge.Coordinates;
 import io.finty.curvemeow.geometry.*;
 import io.finty.curvemeow.sync.*;
 import io.finty.curvemeow.templates.*;
@@ -16,7 +17,7 @@ import java.util.*;
 
 /** Compute proposed designs. Validation, persistence and publication stay with the transaction. */
 final class EditOperations {
-    static Map<BlockPos, Design> resolve(ServerLevel l, Request r) {
+    static Map<BlockPos, Design> resolve(ServerLevel l, Request r, Map<BlockPos, Surface> sources) {
         Map<BlockPos, Design> changes = new LinkedHashMap<>();
         BlockPos p = r.targets().get(0).pos();
         switch (r.action()) {
@@ -27,6 +28,11 @@ final class EditOperations {
                 BlockPos anchor = p.subtract(pos(item.delta()));
                 var pieces = Fragments.split(item.face());
                 boolean add = r.action() == Action.BATCH_ADD;
+                var surface =
+                        Surface.create(
+                                Coordinates.v(anchor),
+                                item.face(),
+                                add ? Surface.Kind.ADD : Surface.Kind.CUT);
                 Set<BlockPos> supplied = new HashSet<>();
                 r.targets().forEach(t -> supplied.add(t.pos()));
                 pieces.forEach(
@@ -40,6 +46,19 @@ final class EditOperations {
                             var steps = new ArrayList<>(before.history());
                             steps.add(new Design.Step(add, patch, choice.seed()));
                             changes.put(q, before.reshape(choice.result(), steps));
+                            var patchTriangles = new HashSet<Tri>();
+                            for (var part : choice.result().parts())
+                                if (item.face().equals(part.face()) && offset.equals(part.delta()))
+                                    patchTriangles.addAll(part.triangles());
+                            if (!patchTriangles.isEmpty()
+                                    && choice.result().mesh().triangles().stream()
+                                            .allMatch(
+                                                    t ->
+                                                            io.finty.curvemeow.modeling
+                                                                            .BodyPartition.boundary(
+                                                                            t)
+                                                                    || patchTriangles.contains(t)))
+                                sources.put(q, surface);
                         });
             }
             case SPLIT, REBUILD -> {
@@ -57,11 +76,15 @@ final class EditOperations {
                     Fragments.join(group);
                 }
                 BlockPos anchor = p.subtract(pos(part.delta()));
+                var surface =
+                        Surface.create(Coordinates.v(anchor), part.face(), Surface.Kind.SHEET);
                 Fragments.split(part.face())
                         .forEach(
-                                (d, f) ->
-                                        changes.put(
-                                                anchor.offset(pos(d)), new Design(f, List.of())));
+                                (d, f) -> {
+                                    var target = anchor.offset(pos(d));
+                                    changes.put(target, new Design(f, List.of()));
+                                    sources.put(target, surface);
+                                });
             }
             default -> throw new Problem("edit.unknown");
         }

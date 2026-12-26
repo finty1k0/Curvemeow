@@ -4,6 +4,7 @@ import io.finty.curvemeow.collision.*;
 import io.finty.curvemeow.geometry.*;
 import io.finty.curvemeow.templates.Design;
 import io.finty.curvemeow.templates.Mpd.Group;
+import io.finty.curvemeow.templates.Surface;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.*;
@@ -19,12 +20,26 @@ public final class Cells {
         Level curvemeow$level();
     }
 
-    public record Cell(Block block, Design design, long revision, Hull hull, float fill) {
+    public record Cell(
+            Block block,
+            Design design,
+            long revision,
+            Hull hull,
+            float fill,
+            Surface.Binding surface) {
+        public Cell(Block block, Design design, long revision, Hull hull, float fill) {
+            this(block, design, revision, hull, fill, null);
+        }
+
         public Cell(Block block, Mesh mesh, long revision) {
             this(block, new Design(new Form(mesh), List.of()), revision);
         }
 
         public Cell(Block block, Design design, long revision) {
+            this(block, design, revision, null);
+        }
+
+        public Cell(Block block, Design design, long revision, Surface.Binding surface) {
             this(
                     block,
                     design,
@@ -32,7 +47,8 @@ public final class Cells {
                     HullCache.hull(design.shape().mesh()),
                     design.shape().mesh().solid()
                             ? (float) Math.min(1, design.shape().mesh().volume())
-                            : 0f);
+                            : 0f,
+                    surface);
         }
 
         public Mesh mesh() {

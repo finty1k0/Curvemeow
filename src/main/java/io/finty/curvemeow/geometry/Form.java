@@ -26,6 +26,10 @@ public record Form(Mesh mesh, List<Part> parts) {
     }
 
     static List<Tri> tessellate(List<Face> faces, List<Part> parts) {
+        return tessellate(faces, parts, null);
+    }
+
+    static List<Tri> tessellate(List<Face> faces, List<Part> parts, FaceTrace trace) {
         if (faces.isEmpty() || faces.size() > 64) throw new Problem("geometry.count");
         int n = faces.stream().mapToInt(Face::divisions).max().orElseThrow();
         List<Tri> all = new ArrayList<>();
@@ -38,6 +42,7 @@ public record Form(Mesh mesh, List<Part> parts) {
                 if (old != null && !old.equals(mid)) throw new Problem("geometry.midpoint");
             }
             var tris = f.tessellate(n);
+            if (trace != null) trace.tag(tris, f);
             all.addAll(tris);
             if (all.size() > 8192) throw new Problem("geometry.faces");
             if (f.minDiv() > 1) parts.add(new Part(f, null, tris));
