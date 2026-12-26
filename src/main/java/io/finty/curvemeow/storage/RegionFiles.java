@@ -151,6 +151,22 @@ public final class RegionFiles {
             var check = decode(region, tmp);
             if (!check.keySet().equals(batch.get(region).keySet()))
                 throw new IOException("Invalid snapshot " + name);
+            for (var item : check.entrySet()) {
+                var expected = batch.get(region).get(item.getKey());
+                var actual = item.getValue();
+                if (actual.revision() != expected.revision()
+                        || !actual.block().equals(expected.block())
+                        || !Objects.equals(actual.group(), expected.group())
+                        || !actual.design().sameContent(expected.design()))
+                    throw new IOException(
+                            "Invalid block in snapshot " + name + " at " + item.getKey());
+                if (!Objects.equals(actual.surface(), expected.surface()))
+                    System.getLogger("Curvemeow")
+                            .log(
+                                    System.Logger.Level.WARNING,
+                                    "Omitted invalid or oversized surface association at "
+                                            + item.getKey());
+            }
             if (Files.exists(path)) {
                 decode(region, path);
                 Path previous = dir.resolve(name + ".previous");

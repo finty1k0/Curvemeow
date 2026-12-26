@@ -31,7 +31,12 @@ public final class Mpd {
         }
     }
 
-    public record Entry(String block, long revision, Design design, Group group) {
+    public record Entry(
+            String block, long revision, Design design, Group group, Surface.Binding surface) {
+        public Entry(String block, long revision, Design design, Group group) {
+            this(block, revision, design, group, null);
+        }
+
         public Entry(String block, long revision, Design design) {
             this(block, revision, design, null);
         }
@@ -128,11 +133,13 @@ public final class Mpd {
                             m.place(p.minus(region.origin()), e.design.shape());
                             m.paint.write(m.refs, p.minus(region.origin()), e.design.decals());
                         });
-        return m.finish(REGION_LIMIT);
+        return SurfaceCodec.append(m.finish(REGION_LIMIT), records);
     }
 
     public static Map<V, Entry> readRegion(Region r, String text) {
-        return new MpdReader(text, r).entries;
+        var entries = new MpdReader(text, r).entries;
+        SurfaceCodec.read(text, entries);
+        return entries;
     }
 
     public static Template read(String text) {
