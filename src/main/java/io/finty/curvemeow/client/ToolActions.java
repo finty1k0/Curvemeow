@@ -28,6 +28,11 @@ final class ToolActions {
 
     void use(ToolKind tool, boolean shift) {
         if (session.pending() != null) throw new Problem("hud.wait");
+        if (session.path != null) {
+            if (tool != ToolKind.SELECT) throw new Problem("path.finish");
+            session.path.click(shift);
+            return;
+        }
         if (session.firstCorner() != null && tool != ToolKind.SELECT)
             throw new Problem("hud.first_corner");
         if (session.paint != null) {

@@ -25,6 +25,38 @@ final class EditorHud {
 
     static void draw(GuiGraphics gui, EditorView view, boolean stale) {
         var lines = new ArrayList<String>();
+        var path = view.path();
+        if (path != null) {
+            var profile = path.profile();
+            lines.add(
+                    profile.shape() == io.finty.curvemeow.forge.PathSelection.Shape.TUBE
+                            ? tr("path.pipe", profile.radius())
+                            : tr(
+                                    "path.widths",
+                                    profile.left(),
+                                    profile.right(),
+                                    profile.above(),
+                                    profile.below()));
+            if (path.selected() >= 0)
+                lines.add(
+                        tr(
+                                "path.node",
+                                path.selected() + 1,
+                                path.points().size(),
+                                path.points().get(path.selected()).toShortString()));
+            if (path.confirmed() != null)
+                lines.add(
+                        tr(
+                                "path.summary",
+                                path.confirmed().sections().volume(),
+                                path.confirmed().sections().count()));
+            else if (!path.waiting()) {
+                lines.add(tr("path.pick", label(GLFW_KEY_N), label(GLFW_KEY_B)));
+                lines.add(tr("path.confirm", label(GLFW_KEY_ENTER), label(GLFW_KEY_BACKSPACE)));
+            } else lines.add(tr("hud.wait"));
+            drawHud(gui, lines);
+            return;
+        }
         if (view.firstCorner() != null) {
             lines.add(tr("hud.corner_position", view.firstCorner().toShortString()));
             if (view.hover() != null) {

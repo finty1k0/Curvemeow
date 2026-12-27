@@ -12,6 +12,7 @@ import java.util.List;
 
 /** Read-only input for the HUD and world overlay. No live session or mutable draft escapes. */
 record EditorView(
+        PathDraft.View path,
         BlockPos firstCorner,
         BlockPos target,
         BlockPos hover,
@@ -64,6 +65,7 @@ record EditorView(
         var volume = s.volume();
         var tool = s.mc.player == null ? null : ToolKind.of(s.mc.player.getMainHandItem());
         return new EditorView(
+                s.path == null ? null : s.path.view(),
                 s.firstCorner(),
                 s.target(),
                 s.hover(),

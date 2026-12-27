@@ -17,6 +17,7 @@ import java.util.*;
 /** One local editor session. Draft changes invalidate the previous proposal. */
 final class EditSession {
     DecalDraft paint;
+    PathDraft path;
     final Draft draft = new Draft();
     final Minecraft mc = Minecraft.getInstance();
 
@@ -101,7 +102,16 @@ final class EditSession {
         cycleIndex = index;
     }
 
+    void beginPath(PathDraft next) {
+        reset();
+        enabled = true;
+        editingLevel = mc.level;
+        path = next;
+    }
+
     void reset() {
+        if (path != null) path.close();
+        path = null;
         paint = null;
         draft.clear();
         if (volume() != null) volume().close();

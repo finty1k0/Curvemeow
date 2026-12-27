@@ -102,6 +102,20 @@ public final class EditorInput {
 
     public static boolean intercept(int key, int scan, int action, int mods) {
         if (session.mc.screen != null) return false;
+        int mapped = EditorKeys.action(key, scan);
+        if (mapped == GLFW_KEY_B && PathDraft.held(session) && (mods & GLFW_MOD_CONTROL) == 0) {
+            if (action == GLFW_PRESS) editor.attempt(() -> PathDraft.configure(session));
+            return action != GLFW_RELEASE;
+        }
+        if (session.path != null) {
+            if (action != GLFW_PRESS) return false;
+            try {
+                return session.path.key(mapped, mods);
+            } catch (RuntimeException e) {
+                editor.say(io.finty.curvemeow.forge.Messages.failure(e).getString());
+                return true;
+            }
+        }
         boolean voxel = VoxelTool.active(session);
         if (!session.enabled() && !voxel) return false;
         if (key != GLFW_KEY_ESCAPE

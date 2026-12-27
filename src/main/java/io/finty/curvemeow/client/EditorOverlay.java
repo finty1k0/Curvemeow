@@ -3,6 +3,7 @@ package io.finty.curvemeow.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 
+import io.finty.curvemeow.editor.PathLines;
 import io.finty.curvemeow.forge.Coordinates;
 import io.finty.curvemeow.geometry.*;
 
@@ -19,8 +20,9 @@ final class EditorOverlay {
         var preview = view.preview();
         boolean live = view.live();
         var base = view.firstCorner() != null ? view.firstCorner() : view.target();
-        if (base == null) return;
-        V eye = Coordinates.v(e.getCamera().getPosition()), offset = Coordinates.v(base).minus(eye);
+        if (base == null && view.path() == null) return;
+        V eye = Coordinates.v(e.getCamera().getPosition()),
+                offset = base == null ? V.ZERO : Coordinates.v(base).minus(eye);
         BufferBuilder out = Tesselator.getInstance().getBuilder();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -30,6 +32,12 @@ final class EditorOverlay {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         try {
             var pose = e.getPoseStack().last();
+            if (view.path() != null) {
+                out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+                path(view.path(), eye, pose, out);
+                draw(out);
+                return;
+            }
             if (view.firstCorner() != null) {
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
                 if (view.hover() != null && !view.hover().equals(base)) {
@@ -190,6 +198,33 @@ final class EditorOverlay {
                     offset.plus(edge.a()).mul(.9997),
                     offset.plus(edge.b()).mul(.9997),
                     GRID_COLOR);
+    }
+
+    private static void path(PathDraft.View path, V eye, PoseStack.Pose pose, VertexConsumer out) {
+        V previous = null;
+        for (int i = 0; i <= path.points().size(); i++) {
+            boolean hover = i == path.points().size();
+            if (hover && path.hover() == null) break;
+            var point = hover ? path.hover() : path.points().get(i);
+            var pos = PathLines.center(point).minus(eye);
+            if (previous != null) {
+                line(pose, out, previous, pos, hover ? 0xffffc044 : 0xff56fcfa);
+                if (pos.sq() < 256 * 256 || previous.sq() < 256 * 256 || path.points().size() < 256)
+                    PathLines.segment(
+                            previous,
+                            pos,
+                            path.profile(),
+                            (a, b) -> line(pose, out, a, b, 0x9a56efba));
+            }
+            previous = pos;
+            if (pos.sq() < 256 * 256 || i == path.selected())
+                box(
+                        pose,
+                        out,
+                        pos.minus(V.ONE.mul(.5)),
+                        V.ONE,
+                        i == path.selected() ? 0xffffb235 : 0xff75aeff);
+        }
     }
 
     private static void previewBox(PoseStack.Pose pose, VertexConsumer out, V first, V other) {

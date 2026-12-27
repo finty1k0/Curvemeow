@@ -43,6 +43,10 @@ final class Editor {
             focus.clear();
         }
         if (session.ready()) {
+            if (session.path != null) {
+                attempt(session.path::tick);
+                return;
+            }
             if (session.paint != null) DecalTool.aim(session);
             else CursorTargeting.update(session);
         }

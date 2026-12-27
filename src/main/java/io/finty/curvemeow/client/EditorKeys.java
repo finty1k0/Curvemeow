@@ -15,6 +15,7 @@ final class EditorKeys {
             new IKeyConflictContext() {
                 public boolean isActive() {
                     return (Editor.INSTANCE.session.enabled()
+                                    || PathDraft.held(Editor.INSTANCE.session)
                                     || VoxelTool.held(Editor.INSTANCE.session))
                             && Editor.INSTANCE.session.mc.screen == null;
                 }
@@ -30,6 +31,7 @@ final class EditorKeys {
         bind(e, GLFW_KEY_RIGHT, "right");
         bind(e, GLFW_KEY_UP, "up");
         bind(e, GLFW_KEY_DOWN, "down");
+        bind(e, GLFW_KEY_B, "path");
         bind(e, GLFW_KEY_P, "decal");
         bind(e, GLFW_KEY_N, "n");
         bind(e, GLFW_KEY_C, "c");
