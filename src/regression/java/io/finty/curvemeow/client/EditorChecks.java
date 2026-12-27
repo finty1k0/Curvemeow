@@ -30,6 +30,13 @@ public final class EditorChecks {
         check(ActiveSelection.get("nether") == null, "selection not cleared");
 
         Draft draft = new Draft();
+        check(draft.grid() == 4 && Draft.RESOLUTIONS.equals(List.of(2, 4, 8, 16)), "grid defaults");
+        draft.setGrid(16);
+        draft.changeGrid(1);
+        check(draft.grid() == 2, "forward wrap");
+        draft.changeGrid(-1);
+        check(draft.grid() == 16, "backward wrap");
+        draft.setGrid(Draft.DEFAULT_GRID);
         Face triangle = Face.of(List.of(V.ZERO, V.X, V.Y), false);
         draft.reopen(triangle);
         var placing = EditorView.Sketch.of(draft);

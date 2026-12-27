@@ -14,7 +14,7 @@ tasks.register('architectureCheck') {
         def seen = [] as Set
         // A layer can depend only on itself or the layers below it.
         def order = ['diagnostic', 'geometry', 'collision', 'decoration', 'modeling', 'templates',
-                     'storage', 'editor', 'item', 'forge', 'sync', 'render', 'server', 'root', 'client', 'mixin']
+                     'storage', 'item', 'forge', 'editor', 'sync', 'render', 'server', 'root', 'client', 'mixin']
         def pure = ['diagnostic', 'geometry', 'collision', 'decoration', 'modeling', 'templates', 'storage', 'editor']
         def prefix = 'io.finty.curvemeow.'
         output.toString('UTF-8').eachLine { line ->
@@ -34,7 +34,7 @@ tasks.register('architectureCheck') {
             // Published PathLines signatures include BlockPos and PathSelection.Profile.
             def legacy = from == 'editor.PathLines' && to in [
                 'forge.Coordinates', 'forge.PathSelection', 'net.minecraft.core.BlockPos']
-            if (!legacy && ((a in pure && game) || (local && order.indexOf(a) < order.indexOf(b)) ||
+            if (!legacy && ((a in pure && (game || (local && !(b in pure)))) || (local && order.indexOf(a) < order.indexOf(b)) ||
                     (local && !(b in order)) || !(a in order))) problems << edge
         }
         if (seen.empty) throw new GradleException('No production dependencies found')

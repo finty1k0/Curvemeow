@@ -1,6 +1,6 @@
 package io.finty.curvemeow.forge;
 
-import io.finty.curvemeow.editor.Draft;
+import io.finty.curvemeow.geometry.SnapGrid;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 
@@ -32,7 +32,7 @@ public final class ClientConfig {
         GRID_RESOLUTION =
                 builder.comment("Grid divisions per block for snapping and guides.")
                         .defineInList(
-                                "editor.gridResolution", Draft.DEFAULT_GRID, Draft.RESOLUTIONS);
+                                "editor.gridResolution", SnapGrid.DEFAULT, SnapGrid.RESOLUTIONS);
         SPEC = builder.build();
     }
 
