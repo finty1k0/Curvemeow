@@ -135,7 +135,7 @@ public final class Draft {
         if (axes == null) axes = List.copyOf(directions);
         V next = cursor.plus(axes.get(axis).mul((double) sign / grid)).snap();
         next = next.max(V.ZERO).min(extent);
-        if (next.len() > 20) throw new Problem("draft.range");
+
         if (node >= 0) {
             if (node < corners * 2) {
                 Mesh.Edge shared =

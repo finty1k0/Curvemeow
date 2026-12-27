@@ -84,13 +84,11 @@ public final class VoxelMesh {
             V cell = p.floor();
             grouped.computeIfAbsent(cell, k -> new HashSet<>()).add(p.minus(cell));
         }
-        Grid.check(grouped.size() <= 128, "Maximum 128 candidate blocks");
+
         Map<V, Mesh> result = new TreeMap<>();
-        int total = 0;
         for (var e : grouped.entrySet()) {
             Mesh mesh = build(e.getValue(), (int) (1 / step));
-            total += mesh.triangles().size();
-            Grid.check(total <= Body.LIMIT, "Maximum 32768 triangles per batch");
+
             result.put(e.getKey(), mesh);
         }
         return result;

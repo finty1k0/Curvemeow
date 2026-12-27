@@ -90,7 +90,7 @@ final class MpdReader {
 
     private static V offset(String[] t, int i) {
         V p = new V(n(t[i]), n(t[i + 1]), n(t[i + 2]));
-        check(p.len() <= 32, "mpd.offset");
+        check(p.len() <= 86000200, "mpd.offset");
         return p;
     }
 

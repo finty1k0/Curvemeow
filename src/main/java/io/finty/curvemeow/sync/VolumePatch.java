@@ -13,15 +13,15 @@ public record VolumePatch(List<Face> faces, V seed) {
     }
 
     private static void put(ByteBuffer b, V p) {
-        for (int i = 0; i < 3; i++) b.putInt(Math.toIntExact(Math.round(p.get(i) * V.S)));
+        for (int i = 0; i < 3; i++) b.putLong(Math.round(p.get(i) * V.S));
     }
 
     private static V point(ByteBuffer b) {
-        return new V(b.getInt(), b.getInt(), b.getInt()).mul(1.0 / V.S);
+        return new V(b.getLong(), b.getLong(), b.getLong()).mul(1.0 / V.S);
     }
 
     public String encode() {
-        var b = ByteBuffer.allocate(8192);
+        var b = ByteBuffer.allocate(16384);
         put(b, seed);
         b.put((byte) faces.size());
         for (var f : faces) {
@@ -36,7 +36,7 @@ public record VolumePatch(List<Face> faces, V seed) {
     }
 
     public static VolumePatch decode(String text) {
-        if (text.length() > 11000) throw new Problem("edit.limit");
+        if (text.length() > 22000) throw new Problem("edit.limit");
         ByteBuffer b = ByteBuffer.wrap(Base64.getDecoder().decode(text));
         V seed = point(b);
         int count = b.get();

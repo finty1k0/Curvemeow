@@ -14,8 +14,8 @@ public final class Fragments {
         for (Tri t : source.tessellate(source.divisions())) {
             V lo = t.a().min(t.b()).min(t.c()).floor();
             V hi = t.a().max(t.b()).max(t.c()).floor();
-            if (hi.minus(lo).len() > 16 || lo.len() > 32 || hi.len() > 32)
-                throw new Problem("geometry.span");
+            V span = hi.minus(lo).plus(V.ONE);
+            if (span.x() * span.y() * span.z() > 16777216) throw new Problem("geometry.limit");
             for (double x = lo.x(); x <= hi.x(); x++)
                 for (double y = lo.y(); y <= hi.y(); y++)
                     for (double z = lo.z(); z <= hi.z(); z++) {
@@ -26,7 +26,8 @@ public final class Fragments {
                                     == 0) continue;
                             cells.computeIfAbsent(d, k -> new ArrayList<>())
                                     .add(new Tri(p.get(0), p.get(i - 1), p.get(i)));
-                            if (cells.size() > 64) throw new Problem("geometry.blocks");
+                            if (Thread.currentThread().isInterrupted())
+                                throw new IllegalStateException("Cancelled");
                         }
                     }
         }

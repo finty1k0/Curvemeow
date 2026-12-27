@@ -38,7 +38,7 @@ final class Sections {
         if (!front.remove(e.reverse())) check(front.add(e), "geometry.partition");
     }
 
-    // All operands are binary grid coordinates and span at most 32 blocks.
+    // Operands share the binary grid used by both children.
     private double side(V a, V b, V c) {
         return (b.get(u) - a.get(u)) * (c.get(v) - a.get(v))
                 - (b.get(v) - a.get(v)) * (c.get(u) - a.get(u));

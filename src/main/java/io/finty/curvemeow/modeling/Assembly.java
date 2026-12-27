@@ -21,13 +21,22 @@ public final class Assembly {
         if (ordered.values().stream().allMatch(m -> m == Mesh.CUBE))
             return Modeling.initial(size, 1, ordered.navigableKeySet(), null);
         var assembly = new Assembly();
-        int total = 0;
+
         double volume = 0;
         for (var e : ordered.entrySet()) {
             Mesh mesh = e.getValue();
             if (!mesh.solid()) throw new Problem("geometry.solid");
-            total += mesh.triangles().size();
-            if (total > Body.LIMIT) throw new Problem("geometry.limit");
+            if (mesh == Mesh.CUBE
+                    && V.AXES.stream()
+                            .allMatch(
+                                    axis ->
+                                            ordered.get(e.getKey().plus(axis)) == Mesh.CUBE
+                                                    && ordered.get(e.getKey().minus(axis))
+                                                            == Mesh.CUBE)) {
+                volume += 1;
+                continue;
+            }
+
             volume += mesh.volume();
             for (var t : mesh.triangles()) assembly.collect(e.getKey(), t, ordered);
         }
@@ -53,6 +62,7 @@ public final class Assembly {
             if ((x == 0 || x == 1) && t.b().get(axis) == x && t.c().get(axis) == x) {
                 V other = pos.plus(Grid.along(axis, x == 0 ? -1 : 1));
                 if (cells.containsKey(other)) {
+                    if (cells.get(pos) == Mesh.CUBE && cells.get(other) == Mesh.CUBE) return;
                     interfaces
                             .computeIfAbsent(
                                     new Plane(pos.min(other), axis), k -> new ArrayList<>())

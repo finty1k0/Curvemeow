@@ -22,7 +22,7 @@ public record Body(List<Tri> triangles, Map<Tri, Face> sources) {
     }
 
     private static void check(V p) {
-        if (!p.equals(p.snap()) || p.sq() > 128 * 128) throw new Problem("geometry.grid");
+        if (!p.equals(p.snap()) || p.len() > 86000200) throw new Problem("geometry.grid");
     }
 
     public static Body box(V lo, V hi) {

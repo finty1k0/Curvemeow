@@ -24,7 +24,7 @@ public record Surface(UUID id, V origin, Face face, Kind kind) {
         if (!origin.equals(origin.floor()) || origin.len() > 43000100)
             throw new IllegalArgumentException("Invalid surface origin");
         for (var p : face.nodes())
-            if (p != null && (p.len() > 128 || !p.equals(p.snap())))
+            if (p != null && (p.len() > 86000200 || !p.equals(p.snap())))
                 throw new IllegalArgumentException("Invalid surface node");
     }
 
@@ -40,7 +40,7 @@ public record Surface(UUID id, V origin, Face face, Kind kind) {
     public record Binding(Surface source, V position, UUID signature) {
         public Binding {
             Objects.requireNonNull(signature);
-            if (!position.floor().equals(position) || position.minus(source.origin).len() > 64)
+            if (!position.floor().equals(position) || position.len() > 43000100)
                 throw new IllegalArgumentException("Invalid surface member");
         }
 

@@ -27,7 +27,8 @@ public final class Mpd {
     public record Group(UUID id, int size) {
         public Group {
             Objects.requireNonNull(id);
-            if (size < 1 || size > 256) throw new IllegalArgumentException("Invalid member count");
+            if (size < 1 || size > 16777216)
+                throw new IllegalArgumentException("Invalid member count");
         }
     }
 

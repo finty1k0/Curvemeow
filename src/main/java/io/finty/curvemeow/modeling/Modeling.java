@@ -14,7 +14,8 @@ public final class Modeling {
         V lo = min(voxels), hi = max(voxels).plus(V.ONE.mul(g)), d = hi.minus(lo);
         if (profile == null && voxels.size() * g * g * g == d.x() * d.y() * d.z())
             return Body.box(lo, hi);
-        if (g < .25 && profile == null) return new Body(VoxelMesh.triangles(voxels, (int) (1 / g)));
+        if ((g < .25 || voxels.size() > 128) && profile == null)
+            return new Body(VoxelMesh.triangles(voxels, (int) (1 / g)));
         var solid = new Solid(V.ZERO, profile == null ? null : profile.surface());
         var cells = VoxelGeometry.candidates(size, g, voxels, profile);
         check(
@@ -44,7 +45,7 @@ public final class Modeling {
         check(
                 grid == 1 || grid == .5 || grid == .25 || grid == .125 || grid == .0625,
                 "Invalid voxel grid");
-        check(!voxels.isEmpty() && voxels.size() <= 8192, "Expected 1..8192 voxels");
+        check(!voxels.isEmpty(), "Expected occupied voxels");
         for (V p : voxels) {
             bounds(size, p);
             bounds(size, p.plus(V.ONE.mul(grid)));
@@ -72,11 +73,11 @@ public final class Modeling {
         var sources = new TreeMap<V, Face>();
         Face surface = f == null ? null : f.surface();
         Map<V, Mesh> out = new TreeMap<>();
-        int total = 0;
+
         Set<V> candidates = candidates(size, g, voxels, f);
         Map<V, List<V>> blocks = new TreeMap<>();
         for (V p : candidates) blocks.computeIfAbsent(p.floor(), k -> new ArrayList<>()).add(p);
-        check(blocks.size() <= 128, "Maximum 128 candidate blocks");
+
         for (var cell : blocks.entrySet()) {
             V key = cell.getKey();
             if (Thread.currentThread().isInterrupted())
@@ -97,8 +98,7 @@ public final class Modeling {
                 throw new IllegalArgumentException("At " + key + " / " + ex.getMessage());
             }
             if (mesh == null) continue;
-            total += mesh.triangles().size();
-            check(total <= 32768, "Maximum 32768 triangles per batch");
+
             out.put(key, mesh);
         }
         return new BodyPartition.Parts(

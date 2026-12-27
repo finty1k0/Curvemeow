@@ -9,12 +9,13 @@ import java.util.*;
 import java.util.zip.CRC32C;
 
 /**
- * Optional LDraw comments, one self-contained shard per surface and region. Legacy readers ignore
- * the comments. There is no separate global file or refcount to recover after a crash.
+ * Optional LDraw comments, independent section shards with legacy region support. Legacy readers
+ * ignore the comments. There is no separate global file or refcount to recover after a crash.
  */
 final class SurfaceCodec {
     private static final String PREFIX = "0 CM_SURFACE_1 ";
-    private static final int MAX_LINE = 16384;
+    private static final String WIDE = "0 CM_SURFACE_2 ";
+    private static final int MAX_LINE = 100000;
     private static final int MASK = 0, INCLUDED = 1, EXCLUDED = 2;
 
     static String append(String text, Map<V, Entry> records) {
@@ -30,13 +31,25 @@ final class SurfaceCodec {
         var result = new StringBuilder(text);
         for (var group : groups.values()) {
             var surface = group.get(0).source();
-            if (group.size() > 256 || group.stream().anyMatch(b -> !surface.equals(b.source())))
-                continue;
-            String line = PREFIX + encode(surface, group) + "\r\n";
-            // Keep the region writable even at the legacy size limit.
-            if (line.length() > left) continue;
-            result.append(line);
-            left -= line.length();
+            if (group.stream().anyMatch(b -> !surface.equals(b.source()))) continue;
+            boolean wide =
+                    group.size() > 256
+                            || group.stream()
+                                    .anyMatch(b -> b.position().minus(surface.origin()).len() > 64)
+                            || surface.face().nodes().stream()
+                                    .anyMatch(p -> p != null && p.len() > 128);
+            var shards = new TreeMap<V, List<Surface.Binding>>();
+            for (var b : group)
+                shards.computeIfAbsent(
+                                wide ? b.position().mul(1.0 / 16).floor() : V.ZERO,
+                                k -> new ArrayList<>())
+                        .add(b);
+            for (var shard : shards.values()) {
+                String line = (wide ? WIDE : PREFIX) + encode(surface, shard, wide) + "\r\n";
+                if (line.length() > left) continue;
+                result.append(line);
+                left -= line.length();
+            }
         }
         return result.toString();
     }
@@ -50,7 +63,7 @@ final class SurfaceCodec {
         return new UUID(in.readLong(), in.readLong());
     }
 
-    private static String encode(Surface surface, List<Surface.Binding> group) {
+    private static String encode(Surface surface, List<Surface.Binding> group, boolean wide) {
         var bytes = new ByteArrayOutputStream();
         try (var out = new DataOutputStream(bytes)) {
             uuid(out, surface.id());
@@ -61,7 +74,11 @@ final class SurfaceCodec {
             for (var node : surface.face().nodes()) {
                 out.writeBoolean(node != null);
                 if (node != null)
-                    for (int i = 0; i < 3; i++) out.writeInt((int) Math.round(node.get(i) * V.S));
+                    for (int i = 0; i < 3; i++) {
+                        long q = Math.round(node.get(i) * V.S);
+                        if (wide) out.writeLong(q);
+                        else out.writeInt(Math.toIntExact(q));
+                    }
             }
             V lo = group.get(0).position(), hi = lo;
             for (var b : group) {
@@ -71,7 +88,9 @@ final class SurfaceCodec {
             int dx = (int) (hi.x() - lo.x()) + 1,
                     dy = (int) (hi.y() - lo.y()) + 1,
                     dz = (int) (hi.z() - lo.z()) + 1;
-            for (int i = 0; i < 3; i++) out.writeByte((int) (lo.get(i) - surface.origin().get(i)));
+            for (int i = 0; i < 3; i++)
+                if (wide) out.writeInt((int) lo.get(i));
+                else out.writeByte((int) (lo.get(i) - surface.origin().get(i)));
             out.writeByte(dx);
             out.writeByte(dy);
             out.writeByte(dz);
@@ -110,20 +129,28 @@ final class SurfaceCodec {
     }
 
     static void read(String text, Map<V, Entry> records) {
-        if (!text.contains(PREFIX)) return;
+        if (!text.contains(PREFIX) && !text.contains(WIDE)) return;
+        var definitions = new HashMap<UUID, Surface>();
         var seen = new HashSet<UUID>();
         var contested = new HashSet<V>();
         var duplicates = new HashSet<UUID>();
         var links = new HashMap<V, Surface.Binding>();
         text.lines()
-                .filter(line -> line.startsWith(PREFIX) && line.length() <= MAX_LINE)
+                .filter(
+                        line ->
+                                (line.startsWith(PREFIX) || line.startsWith(WIDE))
+                                        && line.length() <= MAX_LINE)
                 .forEach(
                         line -> {
                             try {
-                                var shard = decode(line.substring(PREFIX.length()), records);
+                                boolean wide = line.startsWith(WIDE);
+                                var shard = decode(line.substring(PREFIX.length()), records, wide);
                                 if (shard.isEmpty()) return;
                                 UUID id = shard.values().iterator().next().source().id();
-                                if (!seen.add(id)) duplicates.add(id);
+                                var source = shard.values().iterator().next().source();
+                                var previousSource = definitions.putIfAbsent(id, source);
+                                if (previousSource != null && !source.equals(previousSource)
+                                        || !wide && !seen.add(id)) duplicates.add(id);
                                 shard.forEach(
                                         (p, b) -> {
                                             var previous = links.putIfAbsent(p, b);
@@ -144,7 +171,7 @@ final class SurfaceCodec {
                 });
     }
 
-    private static Map<V, Surface.Binding> decode(String code, Map<V, Entry> records)
+    private static Map<V, Surface.Binding> decode(String code, Map<V, Entry> records, boolean wide)
             throws IOException {
         byte[] bytes = Base64.getDecoder().decode(code);
         if (bytes.length < 48) throw new IOException();
@@ -161,12 +188,25 @@ final class SurfaceCodec {
             nodes.add(
                     !in.readBoolean()
                             ? null
-                            : new V(in.readInt(), in.readInt(), in.readInt()).mul(1.0 / V.S));
+                            : new V(
+                                            wide ? in.readLong() : in.readInt(),
+                                            wide ? in.readLong() : in.readInt(),
+                                            wide ? in.readLong() : in.readInt())
+                                    .mul(1.0 / V.S));
         var surface = new Surface(id, origin, new Face(nodes, div), kind);
-        V lo = origin.plus(new V(in.readByte(), in.readByte(), in.readByte()));
+        V lo =
+                wide
+                        ? new V(in.readInt(), in.readInt(), in.readInt())
+                        : origin.plus(new V(in.readByte(), in.readByte(), in.readByte()));
         int dx = in.readUnsignedByte(), dy = in.readUnsignedByte(), dz = in.readUnsignedByte();
         int size = dx * dy * dz, mode = in.readUnsignedByte(), n = in.readUnsignedShort();
-        if (dx > 129 || dy > 129 || dz > 129 || n < 1 || n > 256 || n > size)
+        int side = wide ? 16 : 129;
+        if (wide
+                && !lo.mul(1.0 / 16)
+                        .floor()
+                        .equals(lo.plus(new V(dx - 1, dy - 1, dz - 1)).mul(1.0 / 16).floor()))
+            throw new IOException();
+        if (dx > side || dy > side || dz > side || n < 1 || n > (wide ? 4096 : 256) || n > size)
             throw new IOException();
         BitSet bits;
         if (mode == MASK) {
@@ -175,7 +215,7 @@ final class SurfaceCodec {
         } else {
             if (mode != INCLUDED && mode != EXCLUDED) throw new IOException();
             int entries = mode == INCLUDED ? n : size - n;
-            if (entries > 256) throw new IOException();
+            if (entries > (wide ? 4096 : 256)) throw new IOException();
             bits = new BitSet(size);
             for (int i = 0; i < entries; i++) {
                 int index = (in.readUnsignedByte() << 16) | in.readUnsignedShort();
