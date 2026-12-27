@@ -98,6 +98,7 @@ public final class SelectionScan {
                 boolean cubes = true;
                 for (int i = 0; i < part.size(); i++) {
                     BlockPos p = part.at(i);
+                    if (!part.contains(p.getX(), p.getY(), p.getZ())) continue;
                     var state = section.getBlockState(p.getX() & 15, p.getY() & 15, p.getZ() & 15);
                     if (state.isAir()) continue;
                     if (!Materials.allowed(state.getBlock()))
@@ -141,7 +142,7 @@ public final class SelectionScan {
     }
 
     public Body body() {
-        if (full.size() == index.count()) return Body.box(V.ZERO, box.size());
+        if (box.path() == null && full.size() == index.count()) return Body.box(V.ZERO, box.size());
         return Assembly.join(box.size(), meshes());
     }
 }

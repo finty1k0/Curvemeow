@@ -13,13 +13,33 @@ import java.util.*;
 /**
  * Inclusive, canonical corners. Large boxes enumerate only the sections requested by an operation.
  */
-public record Selection(BlockPos min, BlockPos max) {
+public record Selection(BlockPos min, BlockPos max, SectionIndex sections) {
+    public Selection(BlockPos min, BlockPos max) {
+        this(min, max, new SectionIndex(min, max));
+    }
+
+    public Selection(SectionIndex index) {
+        this(index.min(), index.max(), index);
+    }
+
+    public static Selection path(PathSelection path) {
+        return new Selection(new SectionIndex(path));
+    }
+
+    public PathSelection path() {
+        return sections.path();
+    }
+
     public Selection {
         min = min.immutable();
         max = max.immutable();
         V extent = Coordinates.v(max).minus(Coordinates.v(min)).plus(V.ONE);
-        if (extent.x() < 1 || extent.y() < 1 || extent.z() < 1 || min.equals(max))
-            throw new Problem("edit.volume_size");
+        if (extent.x() < 1
+                || extent.y() < 1
+                || extent.z() < 1
+                || min.equals(max)
+                || !min.equals(sections.min())
+                || !max.equals(sections.max())) throw new Problem("edit.volume_size");
     }
 
     public static Selection between(BlockPos a, BlockPos b) {
@@ -32,6 +52,10 @@ public record Selection(BlockPos min, BlockPos max) {
     }
 
     public boolean contains(BlockPos p) {
+        if (path() != null) {
+            long i = sections.ordinal(p.getX(), p.getY(), p.getZ());
+            return i >= 0 && sections.part(i).contains(p.getX(), p.getY(), p.getZ());
+        }
         return p.getX() >= min.getX()
                 && p.getX() <= max.getX()
                 && p.getY() >= min.getY()
@@ -40,17 +64,14 @@ public record Selection(BlockPos min, BlockPos max) {
                 && p.getZ() <= max.getZ();
     }
 
-    public SectionIndex sections() {
-        return new SectionIndex(min, max);
-    }
-
     public boolean small() {
-        return sections().volume() <= 128 && size().len() <= 20;
+        return path() == null && sections().volume() <= 128 && size().len() <= 20;
     }
 
     public List<BlockPos> positions() {
         // A compatibility view for callers that need ordered individual coordinates.
         // Use sections() for domains larger than Java List can address.
+        if (path() != null) return sections.sparse.positions();
         int count = Math.toIntExact(sections().volume());
         int width = max.getX() - min.getX() + 1, height = max.getY() - min.getY() + 1;
         return new AbstractList<>() {

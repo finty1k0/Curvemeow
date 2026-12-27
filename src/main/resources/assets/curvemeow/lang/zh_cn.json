@@ -285,5 +285,6 @@
   "curvemeow.tool.aim_add": "瞄准已围合的补扩区域，右键预览",
   "curvemeow.path.short": "请至少选择两个折线节点",
   "curvemeow.path.invalid": "折线选区参数无效",
-  "curvemeow.path.duplicate": "相邻折线节点不能重合"
+  "curvemeow.path.duplicate": "相邻折线节点不能重合",
+  "curvemeow.path.budget": "折线选区超出掩码或计算预算，请缩小宽度或分段选择。"
 }

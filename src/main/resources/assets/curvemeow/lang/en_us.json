@@ -285,5 +285,6 @@
   "curvemeow.tool.aim_add": "Aim at an enclosed fill region and right-click to preview",
   "curvemeow.path.short": "Pick at least two path nodes",
   "curvemeow.path.invalid": "Invalid path profile",
-  "curvemeow.path.duplicate": "Consecutive path nodes must differ"
+  "curvemeow.path.duplicate": "Consecutive path nodes must differ",
+  "curvemeow.path.budget": "Path exceeds the mask or computation budget. Reduce width or split the route."
 }
