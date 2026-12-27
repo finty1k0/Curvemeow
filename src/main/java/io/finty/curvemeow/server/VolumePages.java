@@ -1,13 +1,12 @@
 package io.finty.curvemeow.server;
 
 import io.finty.curvemeow.forge.SelectionScan;
+import io.finty.curvemeow.sync.ModelBinary;
 import io.finty.curvemeow.sync.Wire;
 import io.finty.curvemeow.templates.Design;
-import io.finty.curvemeow.templates.Mpd;
 
 import net.minecraft.server.level.ServerPlayer;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /** Send the occupied cells and custom geometry only. No world chunks are sent to the client. */
@@ -25,13 +24,7 @@ final class VolumePages implements SelectionScan.Output {
     @Override
     public void section(int ordinal, BitSet cubes, Map<Integer, Design> designs) {
         add(new Wire.Row(ordinal, -1, cubes.toByteArray()));
-        designs.forEach(
-                (i, d) ->
-                        add(
-                                new Wire.Row(
-                                        ordinal,
-                                        i,
-                                        Mpd.template(d, false).getBytes(StandardCharsets.UTF_8))));
+        designs.forEach((i, d) -> add(new Wire.Row(ordinal, i, ModelBinary.encode(d))));
     }
 
     private void add(Wire.Row row) {

@@ -10,7 +10,6 @@ import io.finty.curvemeow.templates.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /** A private input to the preview solver. Never insert remote blocks into the client level. */
@@ -59,7 +58,7 @@ final class RemoteVolume {
         }
     }
 
-    void accept(Level level, Wire.Geometry page) {
+    void accept(Level level, Wire.Geometry page, Iterator<Design> decoded) {
         lastPacket = level.getGameTime();
         var directory = box.sections();
         try {
@@ -77,7 +76,7 @@ final class RemoteVolume {
                             || cubes.get(row.section()).get(row.cell()))
                         throw new Problem("edit.message");
                     var at = Coordinates.v(part.at(row.cell()).subtract(box.min()));
-                    var d = Mpd.read(new String(row.data(), StandardCharsets.UTF_8)).design();
+                    var d = decoded.next();
                     if (models.putIfAbsent(at, d) != null) throw new Problem("edit.message");
                 }
             }

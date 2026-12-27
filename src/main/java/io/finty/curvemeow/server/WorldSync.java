@@ -26,7 +26,8 @@ public final class WorldSync {
         var c = Cells.of(l).at(p);
         return new Update(
                 CellVersion.at(l, p),
-                c == null ? "" : Mpd.template(c.design(), !c.design().history().isEmpty()));
+                c == null ? new byte[0] : ModelBinary.encode(c.design()),
+                c == null ? null : c.surface());
     }
 
     @SubscribeEvent

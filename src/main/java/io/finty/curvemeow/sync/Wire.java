@@ -2,6 +2,8 @@ package io.finty.curvemeow.sync;
 
 import io.finty.curvemeow.diagnostic.Problem;
 import io.finty.curvemeow.forge.CellVersion;
+import io.finty.curvemeow.forge.Coordinates;
+import io.finty.curvemeow.templates.Surface;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -34,7 +36,9 @@ public final class Wire {
     public record Request(
             UUID id, String dimension, Action action, List<CellVersion> targets, String text) {}
 
-    public record Update(CellVersion target, String text) {}
+    public record Update(CellVersion target, byte[] data, Surface.Binding binding) {}
+
+    public sealed interface Incoming permits Reply, Geometry {}
 
     public enum Status {
         PROGRESS,
@@ -50,7 +54,8 @@ public final class Wire {
             Status status,
             Long snapshot,
             long epoch,
-            List<Update> updates) {
+            List<Update> updates)
+            implements Incoming {
         public boolean accepted() {
             return status == Status.OK;
         }
@@ -61,9 +66,9 @@ public final class Wire {
     private static final SimpleChannel BUS =
             NetworkRegistry.newSimpleChannel(
                     ResourceLocation.fromNamespaceAndPath("curvemeow", "edit"),
-                    () -> "7",
-                    "7"::equals,
-                    "7"::equals);
+                    () -> "8",
+                    "8"::equals,
+                    "8"::equals);
     private static final Map<Object, Assembly> transfers = new WeakHashMap<>();
 
     private record Up(byte[] data) {}
@@ -71,23 +76,21 @@ public final class Wire {
     private record Down(byte[] data) {}
 
     private static BiConsumer<ServerPlayer, Request> server;
-    private static Consumer<Reply> client;
-    private static Consumer<Geometry> geometry;
+    private static Consumer<byte[]> client;
 
-    /** A negative cell starts a clipped section with a cube bitmap. Other rows carry MPD shapes. */
+    /**
+     * A negative cell starts a clipped section with a cube bitmap. Other rows carry binary shapes.
+     */
     public record Row(int section, int cell, byte[] data) {}
 
-    public record Geometry(UUID id, String dimension, List<Row> rows, String stamp) {}
-
-    public static void onGeometry(Consumer<Geometry> handler) {
-        geometry = Objects.requireNonNull(handler);
-    }
+    public record Geometry(UUID id, String dimension, List<Row> rows, String stamp)
+            implements Incoming {}
 
     public static void send(ServerPlayer player, Geometry page) {
         encode(player, null, null, page);
     }
 
-    public static void onReply(Consumer<Reply> handler) {
+    public static void onReply(Consumer<byte[]> handler) {
         client = Objects.requireNonNull(handler);
     }
 
@@ -132,7 +135,7 @@ public final class Wire {
         }
         int start = 0, bytes = 0;
         for (int i = 0; i < reply.updates.size(); i++) {
-            int size = reply.updates.get(i).text().length() * 3 + 512;
+            int size = reply.updates.get(i).data().length + 1024;
             if (i > start && (bytes + size > 8 << 20 || i - start == 256)) {
                 page(p, reply, start, i);
                 start = i;
@@ -216,10 +219,22 @@ public final class Wire {
                     out.writeBoolean(reply.snapshot != null);
                     if (reply.snapshot != null) out.writeLong(reply.snapshot);
                     out.writeLong(reply.epoch);
+                    var sources = new LinkedHashMap<Surface, Integer>();
+                    for (var u : reply.updates)
+                        if (u.binding != null)
+                            sources.putIfAbsent(u.binding.source(), sources.size());
+                    out.writeShort(sources.size());
+                    for (var source : sources.keySet()) ModelBinary.writeSurface(out, source);
                     out.writeInt(reply.updates.size());
                     for (var u : reply.updates) {
                         target(out, u.target);
-                        string(out, u.text);
+                        out.writeShort(u.binding == null ? -1 : sources.get(u.binding.source()));
+                        if (u.binding != null) {
+                            out.writeLong(u.binding.signature().getMostSignificantBits());
+                            out.writeLong(u.binding.signature().getLeastSignificantBits());
+                        }
+                        out.writeInt(u.data.length);
+                        out.write(u.data);
                     }
                 }
             }
@@ -267,55 +282,83 @@ public final class Wire {
                 if (a.bytes.size() != total) return;
                 transfers.remove(key);
             }
-            int limit = p == null ? 64 << 20 : 3 << 20;
-            byte[] data;
-            try (var zip =
-                    new InflaterInputStream(new ByteArrayInputStream(a.bytes.toByteArray()))) {
-                data = zip.readNBytes(limit + 1);
+            var compressed = a.bytes.toByteArray();
+            if (p == null) {
+                client.accept(compressed);
+                return;
             }
-            if (data.length > limit) throw new IOException("Message too large");
-            var in = new DataInputStream(new ByteArrayInputStream(data));
+            var in = inflate(compressed, 3 << 20);
             UUID id = new UUID(in.readLong(), in.readLong());
             String dimension = string(in, 256);
-            if (p != null) {
-                Action action = Action.decode(string(in, 32));
-                int count = in.readInt();
-                if (count < 0 || count > 128) throw new IOException("Too many cells");
-                List<CellVersion> targets = new ArrayList<>();
-                for (int i = 0; i < count; i++) targets.add(target(in));
-                server.accept(p, new Request(id, dimension, action, targets, string(in, 2 << 20)));
-            } else if (in.readBoolean()) {
-                String stamp = string(in, 32);
-                int count = in.readInt();
-                if (count < 0 || count > 4096) throw new IOException("Invalid geometry page");
-                var rows = new ArrayList<Row>();
-                for (int i = 0; i < count; i++) {
-                    int section = in.readInt(), cell = in.readShort(), length = in.readInt();
-                    if (section < 0
-                            || cell < -1
-                            || cell >= 4096
-                            || length < 0
-                            || length > (cell < 0 ? 512 : 2 << 20)
-                            || length > in.available())
-                        throw new IOException("Invalid geometry row");
-                    rows.add(new Row(section, cell, in.readNBytes(length)));
-                }
-                geometry.accept(new Geometry(id, dimension, rows, stamp));
-            } else {
-                Component message =
-                        Objects.requireNonNull(Component.Serializer.fromJson(string(in, 8192)));
-                Status status = Status.valueOf(string(in, 32));
-                Long snapshot = in.readBoolean() ? in.readLong() : null;
-                long epoch = in.readLong();
-                int count = in.readInt();
-                if (count < 0 || count > 100000) throw new IOException("Too many placements");
-                List<Update> updates = new ArrayList<>();
-                for (int i = 0; i < count; i++)
-                    updates.add(new Update(target(in), string(in, 2 << 20)));
-                client.accept(new Reply(id, dimension, message, status, snapshot, epoch, updates));
-            }
+            Action action = Action.decode(string(in, 32));
+            int count = in.readInt();
+            if (count < 0 || count > 128) throw new IOException("Too many cells");
+            List<CellVersion> targets = new ArrayList<>();
+            for (int i = 0; i < count; i++) targets.add(target(in));
+            server.accept(p, new Request(id, dimension, action, targets, string(in, 2 << 20)));
         } catch (Exception ex) {
             com.mojang.logging.LogUtils.getLogger().warn("Curvemeow message rejected", ex);
+        }
+    }
+
+    private static DataInputStream inflate(byte[] compressed, int limit) throws IOException {
+        try (var zip = new InflaterInputStream(new ByteArrayInputStream(compressed))) {
+            byte[] data = zip.readNBytes(limit + 1);
+            if (data.length > limit) throw new IOException("Message too large");
+            return new DataInputStream(new ByteArrayInputStream(data));
+        }
+    }
+
+    /** Called by the client decoder. Never touches a live level. */
+    public static Incoming decode(byte[] compressed) throws IOException {
+        var in = inflate(compressed, 16 << 20);
+        UUID id = new UUID(in.readLong(), in.readLong());
+        String dimension = string(in, 256);
+        if (in.readBoolean()) {
+            String stamp = string(in, 32);
+            int count = in.readInt();
+            if (count < 0 || count > 4096) throw new IOException("Invalid geometry page");
+            var rows = new ArrayList<Row>();
+            for (int i = 0; i < count; i++) {
+                int section = in.readInt(), cell = in.readShort(), length = in.readInt();
+                if (section < 0
+                        || cell < -1
+                        || cell >= 4096
+                        || length < 0
+                        || length > (cell < 0 ? 512 : ModelBinary.LIMIT)
+                        || length > in.available()) throw new IOException("Invalid geometry row");
+                rows.add(new Row(section, cell, in.readNBytes(length)));
+            }
+            return new Geometry(id, dimension, rows, stamp);
+        } else {
+            Component message =
+                    Objects.requireNonNull(Component.Serializer.fromJson(string(in, 8192)));
+            Status status = Status.valueOf(string(in, 32));
+            Long snapshot = in.readBoolean() ? in.readLong() : null;
+            long epoch = in.readLong();
+            int n = in.readUnsignedShort();
+            if (n > 256) throw new IOException("Too many sources");
+            var sources = new ArrayList<Surface>();
+            for (int i = 0; i < n; i++) sources.add(ModelBinary.readSurface(in));
+            int count = in.readInt();
+            if (count < 0 || count > 256) throw new IOException("Too many placements");
+            var updates = new ArrayList<Update>();
+            for (int i = 0; i < count; i++) {
+                var target = target(in);
+                int source = in.readShort();
+                Surface.Binding binding =
+                        source == -1
+                                ? null
+                                : new Surface.Binding(
+                                        sources.get(source),
+                                        Coordinates.v(target.pos()),
+                                        new UUID(in.readLong(), in.readLong()));
+                int length = in.readInt();
+                if (length < 0 || length > ModelBinary.LIMIT || length > in.available())
+                    throw new IOException("Invalid model length");
+                updates.add(new Update(target, in.readNBytes(length), binding));
+            }
+            return new Reply(id, dimension, message, status, snapshot, epoch, updates);
         }
     }
 }

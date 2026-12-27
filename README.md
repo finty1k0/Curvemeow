@@ -29,7 +29,7 @@ The decal and the base material share one surface, leaving the shape and collisi
 
 ## Large selections
 
-Pick both corners with the selection tool. You can move beyond render distance between picks. Both ends are included. When client chunks are missing, the server streams selection geometry on demand. The preview and edit share a continuous surface across clipped, world-aligned 16×16×16 sections. The full outline remains visible with detailed grids nearby. Use matching client and server builds (wire protocol 7).
+Pick both corners with the selection tool. You can move beyond render distance between picks. Both ends are included. When client chunks are missing, the server streams selection geometry on demand. The preview and edit share a continuous surface across clipped, world-aligned 16×16×16 sections. The full outline remains visible with detailed grids nearby. Use matching client and server builds (wire protocol 8).
 
 **Remote selections may generate new terrain.** Preview, placement, undo and recovery may temporarily load chunks. Tasks release their own tickets when finished. Minecraft handles saving and unloading. Player render distance and tickets held by other mods remain unchanged.
 

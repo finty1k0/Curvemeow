@@ -15,7 +15,15 @@ public final class HullCache {
                 }
             };
 
-    public static synchronized Hull hull(Mesh mesh) {
-        return CACHE.computeIfAbsent(mesh, Hull::new);
+    public static Hull hull(Mesh mesh) {
+        synchronized (CACHE) {
+            var hit = CACHE.get(mesh);
+            if (hit != null) return hit;
+        }
+        // Never block the server's collision queries on a client worker building a BVH.
+        var built = new Hull(mesh);
+        synchronized (CACHE) {
+            return CACHE.computeIfAbsent(mesh, k -> built);
+        }
     }
 }
