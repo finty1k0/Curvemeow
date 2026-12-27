@@ -40,10 +40,7 @@ final class VolumeDraft {
 
     void unload(net.minecraft.world.level.ChunkPos at) {
         if (remote != null || versions.isEmpty() && scan == null) return;
-        if (at.x >= (box.min().getX() >> 4)
-                && at.x <= (box.max().getX() >> 4)
-                && at.z >= (box.min().getZ() >> 4)
-                && at.z <= (box.max().getZ() >> 4)) dropped = true;
+        if (box.sections().hasColumn(at)) dropped = true;
     }
 
     VolumeDraft(BlockPos first, BlockPos second, Level level) {
@@ -54,6 +51,19 @@ final class VolumeDraft {
                 box.small() && box.positions().stream().allMatch(pos -> present(level, pos))
                         ? box.versions(level)
                         : List.of();
+    }
+
+    VolumeDraft(Selection selection, Level level) {
+        box = selection;
+        first = selection.min();
+        second = selection.max();
+        versions = List.of();
+    }
+
+    VolumeDraft fresh(Level level) {
+        return box.path() == null
+                ? new VolumeDraft(first, second, level)
+                : new VolumeDraft(box, level);
     }
 
     boolean incremental() {
@@ -73,7 +83,8 @@ final class VolumeDraft {
     String payload(String data) {
         if (!incremental()) return data;
         requireScan();
-        return (remote != null ? remote.stamp() : scan.stamp()) + ":" + data;
+        return PathCodec.wrap(
+                box.path(), (remote != null ? remote.stamp() : scan.stamp()) + ":" + data);
     }
 
     RemoteVolume remote() {
@@ -214,6 +225,7 @@ final class VolumeDraft {
             BodyPartition.indexed(choice.region(), Coordinates.v(box.min()))
                     .cells()
                     .forEach((v, mesh) -> region.put(box.min().offset(WorldQueries.pos(v)), mesh));
+            if (box.path() != null && !region.keySet().stream().allMatch(box::contains)) continue;
             var patch = new VolumePatch(faces, choice.seed());
             out.add(
                     new Preview(
@@ -230,6 +242,7 @@ final class VolumeDraft {
                                     region.size(),
                                     String.format(Locale.ROOT, "%.4f", choice.region().volume()))));
         }
+        if (out.isEmpty() && box.path() != null) throw new Problem("edit.outside_volume");
         return List.copyOf(out);
     }
 }

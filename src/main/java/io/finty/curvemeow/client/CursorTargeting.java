@@ -24,7 +24,7 @@ final class CursorTargeting {
             if (session.hover() != null
                     && (session.target() == null
                             || session.volume() != null && session.volume().box.contains(p)
-                            || session.target().equals(p))) {
+                            || session.volume() == null && session.target().equals(p))) {
                 V origin = Coordinates.v(p),
                         eye =
                                 Coordinates.v(session.mc.gameRenderer.getMainCamera().getPosition())
@@ -61,6 +61,38 @@ final class CursorTargeting {
         Vec3 start = camera.getPosition(),
                 end = start.add(Coordinates.mc(Coordinates.v(camera.getLookVector()).mul(12)));
         var box = session.volume().box;
+        if (box.path() != null) {
+            // Intersect only selected cells, even when a cut left them empty.
+            Vec3 nearest = null;
+            double best =
+                    session.mc.hitResult != null
+                                    && session.mc.hitResult.getType() != HitResult.Type.MISS
+                            ? start.distanceToSqr(session.mc.hitResult.getLocation()) + 1e-6
+                            : 145;
+            var delta = end.subtract(start);
+            var seen = new java.util.HashSet<BlockPos>();
+            for (int i = 0; i <= 48; i++) {
+                var center = BlockPos.containing(start.add(delta.scale(i / 48.0)));
+                for (var p :
+                        BlockPos.betweenClosed(center.offset(-1, -1, -1), center.offset(1, 1, 1))) {
+                    if (!box.contains(p) || !seen.add(p.immutable())) continue;
+                    var hit = new AABB(p).clip(start, end);
+                    if (hit.isPresent() && start.distanceToSqr(hit.get()) < best) {
+                        nearest = hit.get();
+                        best = start.distanceToSqr(nearest);
+                    }
+                }
+            }
+            if (nearest == null) return null;
+            V point = Coordinates.v(nearest).minus(Coordinates.v(box.min()));
+            int grid = session.draft.grid();
+            return point.mul(grid)
+                    .plus(V.ONE.mul(.5))
+                    .floor()
+                    .mul(1.0 / grid)
+                    .max(V.ZERO)
+                    .min(box.size());
+        }
         var hit =
                 new AABB(
                                 Vec3.atLowerCornerOf(box.min()),

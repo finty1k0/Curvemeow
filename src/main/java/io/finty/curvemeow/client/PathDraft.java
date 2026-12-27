@@ -43,6 +43,13 @@ final class PathDraft {
             boolean waiting,
             Selection confirmed) {}
 
+    static View current(EditSession s) {
+        if (s.path != null) return s.path.view();
+        if (s.volume() == null || s.volume().box.path() == null) return null;
+        var box = s.volume().box;
+        return new View(box.path().profile(), box.path().points(), -1, null, false, box);
+    }
+
     View view() {
         return new View(
                 profile,
@@ -133,7 +140,7 @@ final class PathDraft {
         task = null;
         try {
             confirmed = ready.get();
-            Tool.select(confirmed, WorldQueries.dim(session.mc.level));
+            session.selectVolume(new VolumeDraft(confirmed, session.mc.level));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException e) {

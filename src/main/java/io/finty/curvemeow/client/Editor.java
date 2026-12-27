@@ -122,7 +122,9 @@ final class Editor {
                                 dimension,
                                 Action.VOLUME_UNDO,
                                 session.volume().targets(session.mc.level),
-                                session.volume().incremental() ? "r:" : ""));
+                                io.finty.curvemeow.sync.PathCodec.wrap(
+                                        session.volume().box.path(),
+                                        session.volume().incremental() ? "r:" : "")));
                 return;
             }
         }

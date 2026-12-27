@@ -36,7 +36,7 @@ final class EditorOverlay {
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
                 path(view.path(), eye, pose, out);
                 draw(out);
-                return;
+                if (view.volume() == null) return;
             }
             if (view.firstCorner() != null) {
                 out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
@@ -68,14 +68,18 @@ final class EditorOverlay {
             }
             out.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             V extent = draft.extent();
-            box(pose, out, offset, extent, view.volume() == null ? 0x997adbf5 : 0xec64ecce);
+            if (view.path() == null)
+                box(pose, out, offset, extent, view.volume() == null ? 0x997adbf5 : 0xec64ecce);
             var first = view.volume() == null ? base : view.volume().first();
             V anchor = Coordinates.v(first).minus(eye);
-            if (view.volume() != null) {
+            if (view.path() == null && view.volume() != null) {
                 box(pose, out, anchor, V.ONE, 0xb576beff);
                 box(pose, out, Coordinates.v(view.volume().second()).minus(eye), V.ONE, 0xcaffcc63);
             }
-            if (view.resizing() && view.hover() != null && !view.hover().equals(first)) {
+            if (view.path() == null
+                    && view.resizing()
+                    && view.hover() != null
+                    && !view.hover().equals(first)) {
                 previewBox(pose, out, anchor, Coordinates.v(view.hover()).minus(eye));
             }
             if (view.paint() != null) {

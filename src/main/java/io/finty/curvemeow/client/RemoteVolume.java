@@ -28,7 +28,13 @@ final class RemoteVolume {
         this.box = box;
         dimension = WorldQueries.dim(level);
         lastPacket = level.getGameTime();
-        Wire.send(new Wire.Request(id, dimension, Action.SCAN_VOLUME, corners, ""));
+        Wire.send(
+                new Wire.Request(
+                        id,
+                        dimension,
+                        Action.SCAN_VOLUME,
+                        corners,
+                        PathCodec.wrap(box.path(), "")));
     }
 
     boolean matches(UUID request, String dim) {
@@ -68,6 +74,9 @@ final class RemoteVolume {
                     var mask = BitSet.valueOf(row.data());
                     if (row.section() != count() || mask.length() > part.size())
                         throw new Problem("edit.message");
+                    if (box.path() != null)
+                        for (int k = mask.nextSetBit(0); k >= 0; k = mask.nextSetBit(k + 1))
+                            if (!box.contains(part.at(k))) throw new Problem("edit.outside_volume");
                     cubes.add(mask);
                     full &= mask.cardinality() == part.size();
                 } else {
@@ -75,6 +84,8 @@ final class RemoteVolume {
                             || row.cell() >= part.size()
                             || cubes.get(row.section()).get(row.cell()))
                         throw new Problem("edit.message");
+                    if (!box.contains(part.at(row.cell())))
+                        throw new Problem("edit.outside_volume");
                     var at = Coordinates.v(part.at(row.cell()).subtract(box.min()));
                     var d = decoded.next();
                     if (models.putIfAbsent(at, d) != null) throw new Problem("edit.message");
@@ -130,7 +141,7 @@ final class RemoteVolume {
 
     Body body() {
         stamp();
-        if (full) return Body.box(V.ZERO, box.size());
+        if (box.path() == null && full) return Body.box(V.ZERO, box.size());
         var cells = new TreeMap<V, Mesh>();
         visitCubes(pos -> cells.put(pos, Mesh.CUBE));
         models.forEach((pos, d) -> cells.put(pos, d.shape().mesh()));

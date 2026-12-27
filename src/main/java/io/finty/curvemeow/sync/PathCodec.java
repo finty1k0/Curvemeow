@@ -17,6 +17,10 @@ public final class PathCodec {
     // Leave room for an edit patch inside a two MiB request.
     public static final int MAX_POINTS = ((1 << 20) - HEADER) / Long.BYTES;
 
+    public static String wrap(PathSelection path, String edit) {
+        return path == null ? edit : "P!" + encode(path) + "!" + edit;
+    }
+
     public static String encode(PathSelection path) {
         if (path.points().size() > MAX_POINTS) throw new Problem("edit.limit");
         var p = path.profile();

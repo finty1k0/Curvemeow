@@ -31,6 +31,16 @@ public final class SelectionScan {
         this.remote = remote;
         this.box = box;
         index = box.sections();
+        if (box.path() != null) {
+            var p = box.path().profile();
+            mix(p.shape().ordinal());
+            mix(p.left());
+            mix(p.right());
+            mix(p.above());
+            mix(p.below());
+            mix(Double.doubleToLongBits(p.radius()));
+            for (var pos : box.path().points()) mix(pos.asLong());
+        }
     }
 
     public String stamp() {

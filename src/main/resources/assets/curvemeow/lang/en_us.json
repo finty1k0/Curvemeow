@@ -304,5 +304,7 @@
   "curvemeow.path.pick": "RMB add · Shift+RMB move · %s cycle · %s settings",
   "curvemeow.path.confirm": "%s confirm · %s delete node · Esc cancel",
   "curvemeow.path.finish": "Confirm or cancel the path first",
-  "curvemeow.path.summary": "Path   %s blocks in %s sections"
+  "curvemeow.path.summary": "Path   %s blocks in %s sections",
+  "curvemeow.path.edit": "Right-click to exit · %s or Shift+right-click to edit path",
+  "curvemeow.path.start": "Start %s"
 }

@@ -99,6 +99,16 @@ final class ToolActions {
         }
         var pos = hit();
         if (session.target() != null) {
+            if (session.volume() != null && session.volume().box.path() != null) {
+                if (resize) {
+                    PathDraft.configure(session);
+                    return;
+                }
+                if (session.hasWork()) throw new Problem("tool.unfinished");
+                editor.stop();
+                editor.say(tr("tool.exited"));
+                return;
+            }
             if (resize && pos != null) {
                 if (session.hasWork()) throw new Problem("tool.unfinished");
                 finishBox(

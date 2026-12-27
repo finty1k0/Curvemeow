@@ -54,8 +54,10 @@ final class EditorHud {
                 lines.add(tr("path.pick", label(GLFW_KEY_N), label(GLFW_KEY_B)));
                 lines.add(tr("path.confirm", label(GLFW_KEY_ENTER), label(GLFW_KEY_BACKSPACE)));
             } else lines.add(tr("hud.wait"));
-            drawHud(gui, lines);
-            return;
+            if (view.volume() == null) {
+                drawHud(gui, lines);
+                return;
+            }
         }
         if (view.firstCorner() != null) {
             lines.add(tr("hud.corner_position", view.firstCorner().toShortString()));
@@ -81,20 +83,23 @@ final class EditorHud {
                         ? tr(view.paint().mode().key)
                         : tr(adding ? "mode.add" : "mode.cut");
         lines.add(
-                view.target().toShortString()
+                (path == null
+                                ? view.target().toShortString()
+                                : tr("path.start", path.points().get(0).toShortString()))
                         + "    "
                         + tr("hud.grid", draft.grid())
                         + "    "
                         + mode);
         if (view.volume() != null) {
             V size = draft.extent();
-            lines.add(
-                    tr(
-                            "hud.volume",
-                            (int) size.x(),
-                            (int) size.y(),
-                            (int) size.z(),
-                            (long) size.x() * (long) size.y() * (long) size.z()));
+            if (path == null)
+                lines.add(
+                        tr(
+                                "hud.volume",
+                                (int) size.x(),
+                                (int) size.y(),
+                                (int) size.z(),
+                                (long) size.x() * (long) size.y() * (long) size.z()));
             if (view.volume().waiting())
                 lines.add(tr("hud.sections", view.volume().scanned(), view.volume().sections()));
             if (stale) lines.add(tr("edit.volume_stale"));
@@ -115,7 +120,7 @@ final class EditorHud {
         }
         if (kind == ToolKind.SELECT) {
             lines.add(tr("decal.open", label(GLFW_KEY_P)));
-            lines.add(tr("hud.second_corner"));
+            lines.add(path == null ? tr("hud.second_corner") : tr("path.edit", label(GLFW_KEY_B)));
             lines.add(GridControls.hint());
         }
         if (preview != null) {

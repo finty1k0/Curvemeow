@@ -159,7 +159,7 @@ final class EditSession {
         var volume = volume();
         if (r.accepted()) {
             if (volume != null && mc.level != null) {
-                selectVolume(new VolumeDraft(volume.first, volume.second, mc.level));
+                selectVolume(volume.fresh(mc.level));
                 return;
             }
             BlockPos keep = pinned() ? target() : null;
@@ -169,7 +169,7 @@ final class EditSession {
             paint = null;
             if (volume != null && volume.incremental()) {
                 volume.close();
-                select(target(), new VolumeDraft(volume.first, volume.second, mc.level));
+                select(target(), volume.fresh(mc.level));
             } else selection = new Target(CellVersion.at(mc.level, target()), pinned(), volume);
             cancelPreview();
         }

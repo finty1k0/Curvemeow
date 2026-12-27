@@ -304,5 +304,7 @@
   "curvemeow.path.pick": "右键加点 · Shift+右键移点 · %s 切换节点 · %s 设置",
   "curvemeow.path.confirm": "%s 确认 · %s 删除节点 · Esc 取消",
   "curvemeow.path.finish": "请先确认或取消折线",
-  "curvemeow.path.summary": "折线选区   %s 格   %s 个区段"
+  "curvemeow.path.summary": "折线选区   %s 格   %s 个区段",
+  "curvemeow.path.edit": "右键退出 · 按 %s 或 Shift+右键编辑折线",
+  "curvemeow.path.start": "起点 %s"
 }

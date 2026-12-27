@@ -38,7 +38,7 @@ final class SelectionGrid {
         List<Cell> cells = new ArrayList<>();
         List<CellVersion> near = selection;
         if (selection.isEmpty()) {
-            var box = io.finty.curvemeow.forge.Selection.between(volume.first(), volume.second());
+            var box = volume.selection();
             var center =
                     view.hover() != null
                             ? view.hover()

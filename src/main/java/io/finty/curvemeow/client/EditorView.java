@@ -30,6 +30,7 @@ record EditorView(
     record Box(
             BlockPos first,
             BlockPos second,
+            io.finty.curvemeow.forge.Selection selection,
             List<CellVersion> versions,
             long sections,
             int scanned,
@@ -65,7 +66,7 @@ record EditorView(
         var volume = s.volume();
         var tool = s.mc.player == null ? null : ToolKind.of(s.mc.player.getMainHandItem());
         return new EditorView(
-                s.path == null ? null : s.path.view(),
+                PathDraft.current(s),
                 s.firstCorner(),
                 s.target(),
                 s.hover(),
@@ -74,6 +75,7 @@ record EditorView(
                         : new Box(
                                 volume.first,
                                 volume.second,
+                                volume.box,
                                 volume.versions,
                                 volume.box.sections().count(),
                                 volume.scanned(),

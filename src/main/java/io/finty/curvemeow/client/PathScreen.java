@@ -22,7 +22,7 @@ final class PathScreen extends Screen {
     PathScreen(EditSession s) {
         super(Messages.text("path.title"));
         session = s;
-        var current = s.path == null ? null : s.path.view();
+        var current = PathDraft.current(s);
         nodes =
                 current != null
                         ? current.points()

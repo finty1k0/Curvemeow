@@ -21,7 +21,16 @@ final class VolumeJobs {
     private static final Map<ServerLevel, Map<UUID, VolumeJobs>> jobs = new IdentityHashMap<>();
     private static final Map<ServerPlayer, UUID> last = new WeakHashMap<>();
     private final Wire.Request r;
-    private final SelectionScan scan;
+    private SelectionScan scan;
+    private final FutureTask<Selection> preparing;
+    private final boolean remote;
+    private static final ExecutorService paths =
+            Executors.newSingleThreadExecutor(
+                    r -> {
+                        var t = new Thread(r, "Curvemeow path masks");
+                        t.setDaemon(true);
+                        return t;
+                    });
     private final String payload, stamp;
     private final boolean add;
     private final Map<BlockPos, BatchEdits.Snapshot> before = new LinkedHashMap<>();
@@ -63,6 +72,7 @@ final class VolumeJobs {
 
     private void close() {
         window.close();
+        if (preparing != null) preparing.cancel(true);
         if (watch != null) watch.close();
         if (result != null && !result.isDone()) result.cancel(false);
     }
@@ -70,16 +80,65 @@ final class VolumeJobs {
     private VolumeJobs(Wire.Request r, Selection box) {
         this.r = r;
         add = r.action() == Action.VOLUME_ADD;
-        if (r.action() == Action.SCAN_VOLUME) {
-            payload = stamp = "";
-            scan = new SelectionScan(box, true);
-            return;
+        var text = r.text();
+        String path = null;
+        if (text.startsWith("P!")) {
+            int separator = text.indexOf('!', 2);
+            if (separator < 0) throw new Problem("path.invalid");
+            path = text.substring(2, separator);
+            text = text.substring(separator + 1);
         }
-        int end = r.text().indexOf(':');
-        if (end < 0 && r.action() != Action.VOLUME_UNDO) throw new Problem("edit.targets");
-        payload = r.text().substring(end + 1);
-        stamp = end < 0 ? "" : r.text().substring(0, end);
-        scan = new SelectionScan(box, stamp.startsWith("r"));
+        boolean reading = r.action() == Action.SCAN_VOLUME;
+        int end = text.indexOf(':');
+        if (end < 0 && !reading && r.action() != Action.VOLUME_UNDO)
+            throw new Problem("edit.targets");
+        payload = text.substring(end + 1);
+        stamp = end < 0 ? "" : text.substring(0, end);
+        remote = reading || stamp.startsWith("r");
+        if (path == null) {
+            preparing = null;
+            scan = new SelectionScan(box, remote);
+        } else {
+            var encoded = path;
+            preparing =
+                    new FutureTask<>(
+                            () -> {
+                                var selected = Selection.path(PathCodec.decode(encoded));
+                                if (!selected.min().equals(box.min())
+                                        || !selected.max().equals(box.max()))
+                                    throw new Problem("path.invalid");
+                                return selected;
+                            });
+            paths.execute(preparing);
+        }
+    }
+
+    private boolean prepared() {
+        if (scan != null) return true;
+        if (!preparing.isDone()) return false;
+        try {
+            scan = new SelectionScan(preparing.get(), remote);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Problem("edit.cancelled");
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException error) throw error;
+            throw new Problem("path.invalid");
+        }
+    }
+
+    private boolean acquire(ServerPlayer player, SectionIndex.Part part) {
+        if (!window.acquire(player, part.first())) return false;
+        if (scan.box.path() != null) {
+            for (int i = 0; i < part.size(); i++) {
+                var p = part.at(i);
+                if (part.contains(p.getX(), p.getY(), p.getZ())
+                        && !player.serverLevel().mayInteract(player, p))
+                    throw new Problem("edit.access");
+            }
+        }
+        return true;
     }
 
     static boolean accept(ServerPlayer p, Wire.Request r) {
@@ -115,8 +174,10 @@ final class VolumeJobs {
                         .contains(r.action())) return false;
         try {
             var box = new Selection(r.targets().get(0).pos(), r.targets().get(1).pos());
-            if (box.small() && r.action() != Action.SCAN_VOLUME && !r.text().startsWith("r"))
-                return false;
+            if (box.small()
+                    && r.action() != Action.SCAN_VOLUME
+                    && !r.text().startsWith("r")
+                    && !r.text().startsWith("P!")) return false;
             if (!p.isCreative() || !WorldQueries.dim(p.serverLevel()).equals(r.dimension()))
                 throw new Problem("edit.mode");
             if (r.action() == Action.SCAN_VOLUME && !ServerConfig.remote(p))
@@ -126,7 +187,8 @@ final class VolumeJobs {
                 if (!level.isInWorldBounds(corner)
                         || !level.getWorldBorder().isWithinBounds(corner))
                     throw new Problem("edit.bounds");
-                if (!level.mayInteract(p, corner)) throw new Problem("edit.access");
+                if (!r.text().startsWith("P!") && !level.mayInteract(p, corner))
+                    throw new Problem("edit.access");
             }
             var map = jobs.computeIfAbsent(p.serverLevel(), k -> new HashMap<>());
             if (map.containsKey(p.getUUID()) || EditTasks.busy(p) || r.id().equals(last.get(p)))
@@ -146,6 +208,7 @@ final class VolumeJobs {
         if (j == null) return;
         try {
             if (!p.isCreative() || !p.isAlive()) throw new Problem("edit.mode");
+            if (!j.prepared()) return;
             if (j.r.action() == Action.SCAN_VOLUME) {
                 if (j.preview(p)) {
                     j.close();
@@ -244,10 +307,7 @@ final class VolumeJobs {
         var output = new VolumePages(player, r);
         boolean done =
                 scan.advance(
-                        level,
-                        System.nanoTime() + 3000000L,
-                        part -> window.acquire(player, part.min()),
-                        output);
+                        level, System.nanoTime() + 3000000L, part -> acquire(player, part), output);
         if (watch.stale() || done && !scan.current(level)) throw new Problem("edit.volume_stale");
         output.flush(done ? scan.stamp() : "");
         if (!done && player.tickCount % 20 == 0)
@@ -293,7 +353,7 @@ final class VolumeJobs {
         if (watch == null) watch = Cells.of(l).watch(scan.box);
         if (watch.stale()) throw new Problem("edit.volume_stale");
         if (result == null) {
-            if (!scan.advance(l, deadline, part -> window.acquire(p, part.min()))) return;
+            if (!scan.advance(l, deadline, part -> acquire(p, part))) return;
             window.close();
             if (!stamp.equals(scan.stamp()) || !scan.current(l))
                 throw new Problem("edit.volume_stale");
@@ -325,6 +385,8 @@ final class VolumeJobs {
                                 before)
                         : VolumeEdits.changes(
                                 scan.box, add, shape.split, shape.region, before, scan.material());
+        if (!after.keySet().stream().allMatch(scan.box::contains))
+            throw new Problem("edit.outside_volume");
         task =
                 edits.submit(
                         p,
