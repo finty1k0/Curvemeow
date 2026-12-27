@@ -116,7 +116,7 @@ final class EditSession {
         draft.clear();
         if (volume() != null) volume().close();
         selection = null;
-        Tool.select(null, null);
+        ActiveSelection.publish(null, null);
         draft.setExtent(V.ONE);
         firstCorner = null;
         cancelPreview();
@@ -214,6 +214,6 @@ final class EditSession {
         reset();
         select(next.box.min(), next);
         draft.setExtent(next.box.size());
-        Tool.select(next.box, WorldQueries.dim(mc.level));
+        ActiveSelection.publish(next.box, WorldQueries.dim(mc.level));
     }
 }

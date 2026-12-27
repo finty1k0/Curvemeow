@@ -4,6 +4,7 @@ import static io.finty.curvemeow.client.Labels.*;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
+import io.finty.curvemeow.forge.Selection;
 import io.finty.curvemeow.item.ToolKind;
 
 import net.minecraft.world.InteractionHand;
@@ -15,17 +16,12 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = "curvemeow", value = Dist.CLIENT)
 public final class Tool {
-    private static volatile io.finty.curvemeow.forge.Selection active;
-    private static volatile String dimension;
-
-    public static io.finty.curvemeow.forge.Selection selection(String dim) {
-        return dim.equals(dimension) ? active : null;
+    public static Selection selection(String dim) {
+        return ActiveSelection.get(dim);
     }
 
-    static void select(io.finty.curvemeow.forge.Selection box, String dim) {
-        active = null;
-        dimension = dim;
-        active = box;
+    static void select(Selection box, String dim) {
+        ActiveSelection.publish(box, dim);
     }
 
     private static final Editor editor = Editor.INSTANCE;

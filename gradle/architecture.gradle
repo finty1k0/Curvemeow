@@ -30,6 +30,7 @@ tasks.register('architectureCheck') {
             def b = to.contains('.') ? to.tokenize('.')[0] : 'root'
             def game = target.startsWith('net.minecraft') || target.startsWith('com.mojang.')
             def edge = from + ' -> ' + to
+            if (from == 'client.EditSession' && to == 'client.Tool') problems << edge
             // Published PathLines signatures include BlockPos and PathSelection.Profile.
             def legacy = from == 'editor.PathLines' && to in [
                 'forge.Coordinates', 'forge.PathSelection', 'net.minecraft.core.BlockPos']

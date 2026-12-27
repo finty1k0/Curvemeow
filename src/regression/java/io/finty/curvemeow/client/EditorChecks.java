@@ -1,9 +1,12 @@
 package io.finty.curvemeow.client;
 
 import io.finty.curvemeow.editor.Draft;
+import io.finty.curvemeow.forge.Selection;
 import io.finty.curvemeow.geometry.Face;
 import io.finty.curvemeow.geometry.V;
 import io.finty.curvemeow.sync.Action;
+
+import net.minecraft.core.BlockPos;
 
 import java.util.*;
 
@@ -14,6 +17,18 @@ public final class EditorChecks {
     }
 
     public static void run() {
+        var first = new Selection(BlockPos.ZERO, BlockPos.ZERO.east());
+        var next = new Selection(BlockPos.ZERO, BlockPos.ZERO.above());
+        ActiveSelection.publish(first, "overworld");
+        check(ActiveSelection.get("overworld") == first, "lost selection");
+        check(ActiveSelection.get("nether") == null, "wrong dimension");
+        ActiveSelection.publish(next, "nether");
+        check(
+                ActiveSelection.get("overworld") == null && ActiveSelection.get("nether") == next,
+                "stale selection");
+        ActiveSelection.publish(null, null);
+        check(ActiveSelection.get("nether") == null, "selection not cleared");
+
         Draft draft = new Draft();
         Face triangle = Face.of(List.of(V.ZERO, V.X, V.Y), false);
         draft.reopen(triangle);
