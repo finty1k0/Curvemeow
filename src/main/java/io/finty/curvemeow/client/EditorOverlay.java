@@ -3,9 +3,9 @@ package io.finty.curvemeow.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 
-import io.finty.curvemeow.editor.PathLines;
 import io.finty.curvemeow.forge.Coordinates;
 import io.finty.curvemeow.geometry.*;
+import io.finty.curvemeow.render.PathLines;
 
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraftforge.client.event.RenderLevelStageEvent;

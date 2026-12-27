@@ -225,20 +225,4 @@ public final class Cells {
                         found.add(new Motion.Obstacle(Coordinates.v(p), c.hull));
                 });
     }
-
-    // 0.5.x binary compatibility for installed add-ons.
-    @Deprecated
-    public static V v(BlockPos p) {
-        return Coordinates.v(p);
-    }
-
-    @Deprecated
-    public static V v(Vec3 p) {
-        return Coordinates.v(p);
-    }
-
-    @Deprecated
-    public static boolean allowed(Block b) {
-        return Materials.allowed(b);
-    }
 }

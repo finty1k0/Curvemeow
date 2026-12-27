@@ -21,18 +21,6 @@ import java.util.zip.*;
 
 /** Reliable ordered Forge connection. At most one in-progress message per direction per peer. */
 public final class Wire {
-    /** Binary compatibility for old clients of BatchEdits.Snapshot.version(). */
-    @Deprecated
-    public record Target(BlockPos pos, long epoch, long revision, String block) {
-        public static Target at(Level level, BlockPos pos) {
-            return from(CellVersion.at(level, pos));
-        }
-
-        public static Target from(CellVersion v) {
-            return new Target(v.pos(), v.epoch(), v.revision(), v.block());
-        }
-    }
-
     public record Request(
             UUID id, String dimension, Action action, List<CellVersion> targets, String text) {}
 

@@ -56,11 +56,6 @@ public final class BatchEdits {
                                     && state.group == null
                                     && state.design.equals(Design.CUBE));
         }
-
-        @Deprecated
-        public io.finty.curvemeow.sync.Wire.Target version() {
-            return io.finty.curvemeow.sync.Wire.Target.from(stamp);
-        }
     }
 
     public record Plan(

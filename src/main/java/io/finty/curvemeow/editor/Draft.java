@@ -9,10 +9,7 @@ import java.util.*;
  * A draft is relative to the first selected cell. A completed face stays editable until accepted.
  */
 public final class Draft {
-    // Retain the original constants for callers compiled against earlier editor builds.
-    public static final List<Integer> RESOLUTIONS = SnapGrid.RESOLUTIONS;
-    public static final int DEFAULT_GRID = SnapGrid.DEFAULT;
-    private int corners = 4, grid = DEFAULT_GRID, node = -1;
+    private int corners = 4, grid = SnapGrid.DEFAULT, node = -1;
     private boolean curved, adding;
     private V cursor;
     private V extent = V.ONE;
@@ -72,7 +69,8 @@ public final class Draft {
     }
 
     public void setGrid(int value) {
-        if (!RESOLUTIONS.contains(value)) throw new IllegalArgumentException("Invalid grid");
+        if (!SnapGrid.RESOLUTIONS.contains(value))
+            throw new IllegalArgumentException("Invalid grid");
         grid = value;
     }
 

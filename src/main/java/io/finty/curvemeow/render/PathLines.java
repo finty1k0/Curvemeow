@@ -1,11 +1,11 @@
-package io.finty.curvemeow.editor;
+package io.finty.curvemeow.render;
 
-import io.finty.curvemeow.forge.*;
+import io.finty.curvemeow.forge.Coordinates;
+import io.finty.curvemeow.forge.PathSelection;
 import io.finty.curvemeow.geometry.V;
 
 import net.minecraft.core.BlockPos;
 
-import java.util.*;
 import java.util.function.BiConsumer;
 
 /** Outline guides in double precision. Exact selection membership is shown by the local grid. */

@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 [English](README.md) · 简体中文
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.3 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.4 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
 
 Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支持单个方块和跨方块的整体切补。
 
@@ -26,7 +26,7 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 
 ## 曲面渲染
 
-0.6.3 使用通信协议 9，客户端和服务端都要更新。存档仍以每格的实际形状为准。客户端在后台解析二进制几何和碰撞体，按帧依次应用。曲面共用控制网格，16³ 区段独立构建。只在同一区段内去除完整重合的内部面，按方块采样光照和纹理。加载中、独立编辑和无有效索引的方块可用原模型渲染。
+0.6.4 使用通信协议 9，客户端和服务端都要更新。存档仍以每格的实际形状为准。客户端在后台解析二进制几何和碰撞体，按帧依次应用。曲面共用控制网格，16³ 区段独立构建。只在同一区段内去除完整重合的内部面，按方块采样光照和纹理。加载中、独立编辑和无有效索引的方块可用原模型渲染。
 
 附加模组可通过 `ClientGeometry.section` 查询不可变区段，通过 `SectionGeometry.build` 从本地快照构建，使用 `CarvedModel.faces` 获取当前材质的面片。资源重载后请重新获取材质。
 
@@ -55,6 +55,10 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 新建的跨格曲面可记录共享 ID、世界坐标原点和原始控制点。多张面共同影响的交界格独立保存。单独改形只排除对应格，原曲面和其他成员保持不变。贴纸、分组变化保留关联，撤销和重做会随方块恢复关联。
 
 区域 MPD 仍保存完整逐格几何。`0 CM_SURFACE_1` 和分区格式 `0 CM_SURFACE_2` 可选注释记录本区域内的有效范围和几何校验值。最后一格脱离后，存盘时自动省略空索引。无效或缺失的关联不会改变外形和碰撞。旧存档不按几何外观推测归属。旧版本可以忽略注释，但重新存盘时会丢失索引。
+
+## 附加模组接口
+
+附加模组请使用 `EditorUndo.register` 接入共享撤销，并改用 `render.PathLines` 绘制折线。请使用 0.6.4 重新编译，网格设置、坐标转换、材质判断和方块版本分别使用 `SnapGrid`、`Coordinates`、`Materials` 和 `BatchEdits.Snapshot.stamp()`。
 
 ## 开发验证
 

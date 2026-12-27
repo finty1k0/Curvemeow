@@ -3,6 +3,7 @@ package io.finty.curvemeow.client;
 import io.finty.curvemeow.editor.Draft;
 import io.finty.curvemeow.forge.Selection;
 import io.finty.curvemeow.geometry.Face;
+import io.finty.curvemeow.geometry.SnapGrid;
 import io.finty.curvemeow.geometry.V;
 import io.finty.curvemeow.sync.Action;
 
@@ -30,13 +31,15 @@ public final class EditorChecks {
         check(ActiveSelection.get("nether") == null, "selection not cleared");
 
         Draft draft = new Draft();
-        check(draft.grid() == 4 && Draft.RESOLUTIONS.equals(List.of(2, 4, 8, 16)), "grid defaults");
+        check(
+                draft.grid() == 4 && SnapGrid.RESOLUTIONS.equals(List.of(2, 4, 8, 16)),
+                "grid defaults");
         draft.setGrid(16);
         draft.changeGrid(1);
         check(draft.grid() == 2, "forward wrap");
         draft.changeGrid(-1);
         check(draft.grid() == 16, "backward wrap");
-        draft.setGrid(Draft.DEFAULT_GRID);
+        draft.setGrid(SnapGrid.DEFAULT);
         Face triangle = Face.of(List.of(V.ZERO, V.X, V.Y), false);
         draft.reopen(triangle);
         var placing = EditorView.Sketch.of(draft);

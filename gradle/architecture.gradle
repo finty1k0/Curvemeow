@@ -31,11 +31,8 @@ tasks.register('architectureCheck') {
             def game = target.startsWith('net.minecraft') || target.startsWith('com.mojang.')
             def edge = from + ' -> ' + to
             if (from == 'client.EditSession' && to == 'client.Tool') problems << edge
-            // Published PathLines signatures include BlockPos and PathSelection.Profile.
-            def legacy = from == 'editor.PathLines' && to in [
-                'forge.Coordinates', 'forge.PathSelection', 'net.minecraft.core.BlockPos']
-            if (!legacy && ((a in pure && (game || (local && !(b in pure)))) || (local && order.indexOf(a) < order.indexOf(b)) ||
-                    (local && !(b in order)) || !(a in order))) problems << edge
+            if (a in pure && (game || (local && !(b in pure)))) problems << edge
+            if (!(a in order) || (local && (!(b in order) || order.indexOf(a) < order.indexOf(b)))) problems << edge
         }
         if (seen.empty) throw new GradleException('No production dependencies found')
         if (problems) throw new GradleException('Architecture violations\n' + problems.sort().join('\n'))

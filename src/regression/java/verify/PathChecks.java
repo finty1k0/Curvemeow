@@ -3,6 +3,8 @@ package verify;
 import static io.finty.curvemeow.forge.PathSelection.Profile.*;
 
 import io.finty.curvemeow.forge.*;
+import io.finty.curvemeow.geometry.V;
+import io.finty.curvemeow.render.PathLines;
 import io.finty.curvemeow.sync.*;
 
 import net.minecraft.core.BlockPos;
@@ -13,6 +15,16 @@ final class PathChecks {
     static void run() {
         for (int x : new int[] {0, -29000000}) {
             var a = new BlockPos(x, 60, x);
+            var center = PathLines.center(a);
+            assert center.equals(new V(x + .5, 60.5, x + .5));
+            var lines = new ArrayList<V>();
+            PathLines.segment(center, center, tube(1), (u, v) -> lines.add(u));
+            assert lines.isEmpty();
+            PathLines.segment(center, center.plus(V.Z), column(3, 1, 2, 1), (u, v) -> lines.add(u));
+            assert lines.size() == 12;
+            lines.clear();
+            PathLines.segment(center, center.plus(V.Y), tube(1), (u, v) -> lines.add(u));
+            assert lines.size() == 28;
             var path =
                     new PathSelection(
                             List.of(a, a.south(10), a.south(10).above(6).east(8)),
