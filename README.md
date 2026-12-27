@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 English · [简体中文](README.zh-CN.md)
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.0 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.1 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
 
 Curvemeow is a Minecraft mod for cutting and filling individual blocks or an entire selection in Creative mode.
 
@@ -29,9 +29,13 @@ The decal and the base material share one surface, leaving the shape and collisi
 
 ## Large selections
 
-Pick both corners with the selection tool. You can move between picks. Both ends are included. Reads follow the world's 16×16×16 sections and clip partial edges to the selection. Keep the affected chunks loaded for preview and commit. The editor never forces chunks to load. Update both the client and the server to 0.6.0.
+Pick both corners with the selection tool. You can move beyond render distance between picks. Both ends are included. When client chunks are missing, the server streams selection geometry on demand. The preview and edit share a continuous surface across clipped, world-aligned 16×16×16 sections. The full outline remains visible with detailed grids nearby. Use matching client and server builds (wire protocol 7).
 
-A single surface may cross section boundaries. The preview retains its outline and shows detailed grids nearby. Large jobs validate and write in batches. Press Esc to cancel a pending selection edit. Each commit creates one undo entry. If chunks unload, permissions change or blocks are edited, reload the area or refresh the preview as needed. Geometry, memory and storage budgets still apply.
+**Remote selections may generate new terrain.** Preview, placement, undo and recovery may temporarily load chunks. Tasks release their own tickets when finished. Minecraft handles saving and unloading. Player render distance and tickets held by other mods remain unchanged.
+
+Configure `[selection]` in the world's `serverconfig/curvemeow-server.toml`. The default `remoteAccess = "OWNER"` permits remote loading for the singleplayer owner in creative mode. Set `"CREATIVE"` to include other creative players or `"OFF"` to disable temporary loading. Each dimension defaults to 8 held target columns (`maxTickets`) and 2 new requests per tick (`ticketsPerTick`). The game may also load neighboring chunks.
+
+Press Esc to cancel a scan or a pending edit. Applied changes roll back in batches. Each commit creates one undo entry. Select the corners again and preview if another edit changed the blocks. If remote access is disabled and a job pauses, bring the affected chunks back into range. Geometry, memory and storage budgets still apply.
 
 ## Surface coverage
 

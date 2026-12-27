@@ -12,7 +12,7 @@ public final class EditorInput {
         if (!session.enabled() || session.mc.screen != null || action == GLFW_RELEASE) return false;
         if (session.pending() != null
                 && session.volume() != null
-                && !session.volume().box.small()
+                && session.volume().incremental()
                 && key == GLFW_KEY_ESCAPE) {
             if (action == GLFW_PRESS)
                 io.finty.curvemeow.sync.Wire.send(
@@ -22,6 +22,13 @@ public final class EditorInput {
                                 io.finty.curvemeow.sync.Action.CANCEL_VOLUME,
                                 java.util.List.of(),
                                 ""));
+            return true;
+        }
+        if (key == GLFW_KEY_ESCAPE
+                && session.volume() != null
+                && session.volume().waiting()
+                && session.pending() == null) {
+            if (action == GLFW_PRESS) editor.stop();
             return true;
         }
         if (session.firstCorner() != null) {

@@ -29,7 +29,6 @@ final class VolumeJobs {
     private Iterator<BlockPos> targets;
     private BlockPos next;
     private final ChunkWindow window = new ChunkWindow();
-    private final boolean remote;
     private Cells.Watch watch;
     private UUID task;
 
@@ -71,12 +70,16 @@ final class VolumeJobs {
     private VolumeJobs(Wire.Request r, Selection box) {
         this.r = r;
         add = r.action() == Action.VOLUME_ADD;
+        if (r.action() == Action.SCAN_VOLUME) {
+            payload = stamp = "";
+            scan = new SelectionScan(box, true);
+            return;
+        }
         int end = r.text().indexOf(':');
         if (end < 0 && r.action() != Action.VOLUME_UNDO) throw new Problem("edit.targets");
         payload = r.text().substring(end + 1);
         stamp = end < 0 ? "" : r.text().substring(0, end);
-        remote = stamp.startsWith("r");
-        scan = new SelectionScan(box, remote);
+        scan = new SelectionScan(box, stamp.startsWith("r"));
     }
 
     static boolean accept(ServerPlayer p, Wire.Request r) {
@@ -103,13 +106,21 @@ final class VolumeJobs {
             return true;
         }
         if (r.targets().size() != 2
-                || !Set.of(Action.VOLUME_ADD, Action.VOLUME_CUT, Action.VOLUME_UNDO, Action.DECAL)
+                || !Set.of(
+                                Action.VOLUME_ADD,
+                                Action.VOLUME_CUT,
+                                Action.VOLUME_UNDO,
+                                Action.DECAL,
+                                Action.SCAN_VOLUME)
                         .contains(r.action())) return false;
         try {
             var box = new Selection(r.targets().get(0).pos(), r.targets().get(1).pos());
-            if (box.small() && !r.text().startsWith("r")) return false;
+            if (box.small() && r.action() != Action.SCAN_VOLUME && !r.text().startsWith("r"))
+                return false;
             if (!p.isCreative() || !WorldQueries.dim(p.serverLevel()).equals(r.dimension()))
                 throw new Problem("edit.mode");
+            if (r.action() == Action.SCAN_VOLUME && !ServerConfig.remote(p))
+                throw new Problem("edit.remote_disabled");
             var level = p.serverLevel();
             for (var corner : List.of(box.min(), box.max())) {
                 if (!level.isInWorldBounds(corner)
@@ -135,6 +146,13 @@ final class VolumeJobs {
         if (j == null) return;
         try {
             if (!p.isCreative() || !p.isAlive()) throw new Problem("edit.mode");
+            if (j.r.action() == Action.SCAN_VOLUME) {
+                if (j.preview(p)) {
+                    j.close();
+                    map.remove(p.getUUID());
+                }
+                return;
+            }
             if (j.task != null) {
                 var info = EditTasks.control(p, j.task, "get");
                 if (info.done()) {
@@ -210,10 +228,41 @@ final class VolumeJobs {
                         r.id(),
                         r.dimension(),
                         Messages.failure(e),
-                        Wire.Status.REJECTED,
+                        e instanceof Problem failure && failure.key().equals("edit.volume_stale")
+                                ? Wire.Status.CONFLICT
+                                : Wire.Status.REJECTED,
                         null,
                         0,
                         List.of()));
+    }
+
+    private boolean preview(ServerPlayer player) {
+        if (!ServerConfig.remote(player)) throw new Problem("edit.remote_disabled");
+        var level = player.serverLevel();
+        if (watch == null) watch = Cells.of(level).watch(scan.box);
+        if (watch.stale()) throw new Problem("edit.volume_stale");
+        var output = new VolumePages(player, r);
+        boolean done =
+                scan.advance(
+                        level,
+                        System.nanoTime() + 3000000L,
+                        part -> window.acquire(player, part.min()),
+                        output);
+        if (watch.stale() || done && !scan.current(level)) throw new Problem("edit.volume_stale");
+        output.flush(done ? scan.stamp() : "");
+        if (!done && player.tickCount % 20 == 0)
+            Wire.send(
+                    player,
+                    new Wire.Reply(
+                            r.id(),
+                            r.dimension(),
+                            Messages.text(
+                                    "hud.scanning", scan.count(), scan.box.sections().count()),
+                            Wire.Status.PROGRESS,
+                            null,
+                            0,
+                            List.of()));
+        return done;
     }
 
     private Shape compute() {

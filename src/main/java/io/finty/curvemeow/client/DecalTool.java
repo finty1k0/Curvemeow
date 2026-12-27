@@ -14,11 +14,13 @@ import java.util.*;
 final class DecalTool {
     static void click(EditSession session) {
         aim(session);
+        if (session.volume() != null) session.volume().requireScan();
         session.paint.click();
         refresh(session);
     }
 
     static void back(EditSession session) {
+        if (session.volume() != null) session.volume().requireScan();
         session.paint.back();
         refresh(session);
     }
@@ -28,9 +30,12 @@ final class DecalTool {
         var design =
                 draft.first == null
                         ? null
-                        : WorldQueries.current(
-                                session.mc.level,
-                                session.target().offset(WorldQueries.pos(draft.first.cell())));
+                        : session.volume() != null && session.volume().remote() != null
+                                ? session.volume().remote().design(draft.first.cell())
+                                : WorldQueries.current(
+                                        session.mc.level,
+                                        session.target()
+                                                .offset(WorldQueries.pos(draft.first.cell())));
         Map<V, Form> forms = new LinkedHashMap<>();
         if (session.volume() == null) forms.put(V.ZERO, session.current().shape());
         else forms.putAll(session.volume().forms(session.mc.level));

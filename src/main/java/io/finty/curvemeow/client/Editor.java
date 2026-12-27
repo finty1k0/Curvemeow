@@ -35,8 +35,13 @@ final class Editor {
     }
 
     void tick() {
-        if (session.volume() != null && session.mc.level != null)
-            session.volume().tick(session.mc.level);
+        if (session.volume() != null
+                && session.mc.level != null
+                && session.pending() == null
+                && session.volume().tick(session.mc.level)) {
+            session.cancelPreview();
+            focus.clear();
+        }
         if (session.ready()) {
             if (session.paint != null) DecalTool.aim(session);
             else CursorTargeting.update(session);
@@ -106,13 +111,14 @@ final class Editor {
         if (session.volume() != null) {
             if (!session.volume().current(session.mc.level)) throw new Problem("edit.volume_stale");
             if (undo) {
+                if (session.volume().waiting()) throw new Problem("hud.wait");
                 session.submit(
                         new Wire.Request(
                                 id,
                                 dimension,
                                 Action.VOLUME_UNDO,
                                 session.volume().targets(session.mc.level),
-                                ""));
+                                session.volume().incremental() ? "r:" : ""));
                 return;
             }
         }

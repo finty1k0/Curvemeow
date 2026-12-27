@@ -146,6 +146,8 @@
   "curvemeow.mpd.mismatch": "Face and nodes disagree for %s",
   "curvemeow.mpd.unsupported": "Unsupported geometry command %s",
   "curvemeow.mpd.limit": "Too many triangles",
+  "curvemeow.edit.scan_timeout": "Selection scan timed out. Select the corners again.",
+  "curvemeow.edit.scan_failed": "Could not scan selection (%s)",
   "curvemeow.edit.remote_disabled": "This selection requires remote chunk access. Check selection.remoteAccess in the server config.",
   "curvemeow.edit.load_timeout": "Timed out loading chunk %s.",
   "curvemeow.edit.bounds": "Chunk unloaded or out of bounds",

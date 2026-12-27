@@ -50,14 +50,15 @@ final class SelectionGrid {
             near = new ArrayList<>();
             for (var p :
                     BlockPos.betweenClosed(center.offset(-3, -3, -3), center.offset(3, 3, 3))) {
-                if (box.contains(p) && level.hasChunkAt(p) && !level.getBlockState(p).isAir())
-                    near.add(CellVersion.at(level, p));
+                if (box.contains(p)
+                        && VolumeDraft.present(level, p)
+                        && !level.getBlockState(p).isAir()) near.add(CellVersion.at(level, p));
             }
             if (grids.size() > 1024) grids.clear();
         }
         for (var version : near) {
             var pos = version.pos();
-            if (level.getBlockState(pos).isAir()) continue;
+            if (!VolumeDraft.present(level, pos) || level.getBlockState(pos).isAir()) continue;
             var mesh = WorldQueries.current(level, pos).shape().mesh();
             var grid = grids.computeIfAbsent(pos, key -> new SurfaceGrid());
             cells.add(new Cell(pos, grid.lines(mesh, divisions), Outline.features(mesh)));

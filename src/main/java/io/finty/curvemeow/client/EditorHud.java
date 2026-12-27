@@ -32,7 +32,7 @@ final class EditorHud {
                 int x = 1 + (int) Math.abs(d.x()),
                         y = 1 + (int) Math.abs(d.y()),
                         z = 1 + (int) Math.abs(d.z());
-                lines.add(tr("hud.volume", x, y, z, x * y * z));
+                lines.add(tr("hud.volume", x, y, z, (long) x * y * z));
             }
             lines.add(tr("hud.first_corner"));
             lines.add(tr("hud.single_corner"));

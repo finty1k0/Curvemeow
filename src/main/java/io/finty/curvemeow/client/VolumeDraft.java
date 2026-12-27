@@ -22,6 +22,7 @@ final class VolumeDraft {
     final List<CellVersion> versions;
     private Body base;
     private SelectionScan scan;
+    private RemoteVolume remote;
     private boolean ready;
     private RuntimeException error;
     private List<Face> pending;
@@ -29,52 +30,104 @@ final class VolumeDraft {
     private CompletableFuture<List<Preview>> future;
     private long checked = -1;
     private boolean fresh = true;
+    private boolean dropped;
+
+    // ClientLevel.hasChunk always returns true, including outside the render distance.
+    static boolean present(Level level, BlockPos p) {
+        return level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null
+                && Cells.of(level).epoch(net.minecraft.world.level.ChunkPos.asLong(p)) != 0;
+    }
+
+    void unload(net.minecraft.world.level.ChunkPos at) {
+        if (remote != null || versions.isEmpty() && scan == null) return;
+        if (at.x >= (box.min().getX() >> 4)
+                && at.x <= (box.max().getX() >> 4)
+                && at.z >= (box.min().getZ() >> 4)
+                && at.z <= (box.max().getZ() >> 4)) dropped = true;
+    }
 
     VolumeDraft(BlockPos first, BlockPos second, Level level) {
         this.first = first.immutable();
         this.second = second.immutable();
         box = Selection.between(first, second);
-        versions = box.small() ? box.versions(level) : List.of();
+        versions =
+                box.small() && box.positions().stream().allMatch(pos -> present(level, pos))
+                        ? box.versions(level)
+                        : List.of();
+    }
+
+    boolean incremental() {
+        return versions.isEmpty() || remote != null;
     }
 
     List<CellVersion> targets(Level level) {
-        if (box.small()) return versions;
-        if (!level.hasChunkAt(box.min()) || !level.hasChunkAt(box.max()))
-            throw new Problem("edit.missing");
-        return List.of(CellVersion.at(level, box.min()), CellVersion.at(level, box.max()));
+        if (!incremental()) return versions;
+        // Two positions describe the selection. The server obtains and checks every actual state.
+        return List.of(corner(box.min()), corner(box.max()));
+    }
+
+    private CellVersion corner(BlockPos pos) {
+        return new CellVersion(pos, 0, 0, "minecraft:air");
     }
 
     String payload(String data) {
-        if (box.small()) return data;
+        if (!incremental()) return data;
         requireScan();
-        return scan.stamp() + ":" + data;
+        return (remote != null ? remote.stamp() : scan.stamp()) + ":" + data;
     }
 
-    void tick(Level level) {
-        if (scan == null || ready) return;
-        if (error instanceof Problem p && p.key().equals("edit.missing")) error = null;
-        if (error != null) return;
+    RemoteVolume remote() {
+        return remote;
+    }
+
+    /** Switch to a server snapshot if a loaded preview loses any of its columns. */
+    boolean tick(Level level) {
+        if (remote != null) {
+            remote.tick(level);
+            return false;
+        }
+        if (dropped) {
+            request(level);
+            return true;
+        }
+        if (scan == null || ready || error != null) return false;
         try {
             ready = scan.advance(level, System.nanoTime() + 2000000L);
+        } catch (Problem e) {
+            if (e.key().equals("edit.missing")) {
+                request(level);
+                return true;
+            }
+            error = e;
         } catch (RuntimeException e) {
             error = e;
         }
+        return false;
+    }
+
+    private void request(Level level) {
+        if (future != null) future.cancel(false);
+        future = null;
+        scan = null;
+        remote = new RemoteVolume(level, box, List.of(corner(box.min()), corner(box.max())));
     }
 
     void close() {
+        if (remote != null) remote.cancel();
         if (future != null) future.cancel(false);
     }
 
     int scanned() {
-        return scan == null ? 0 : scan.count();
+        return remote != null ? remote.count() : scan == null ? 0 : scan.count();
     }
 
     boolean waiting() {
-        return scan != null && error == null && (!ready || future != null && !future.isDone());
+        return (remote != null ? remote.pending() : scan != null && error == null && !ready)
+                || future != null && !future.isDone();
     }
 
     boolean current(Level level) {
-        if (!box.small()) {
+        if (incremental()) {
             if (scan == null) return true;
             if (level.getGameTime() != checked) {
                 checked = level.getGameTime();
@@ -83,21 +136,30 @@ final class VolumeDraft {
             return fresh;
         }
         for (var t : versions)
-            if (!level.hasChunkAt(t.pos()) || !CellVersion.at(level, t.pos()).equals(t))
-                return false;
+            if (!present(level, t.pos()) || !CellVersion.at(level, t.pos()).equals(t)) return false;
         return true;
     }
 
-    private void requireScan() {
-        if (scan == null) scan = new SelectionScan(box);
+    void startScan() {
+        if (incremental() && scan == null && remote == null) scan = new SelectionScan(box);
+    }
+
+    void requireScan() {
+        if (!incremental()) return;
+        if (remote != null) {
+            remote.stamp();
+            return;
+        }
+        startScan();
         if (error != null) throw error;
         if (!ready) throw new Problem("hud.wait");
     }
 
     Map<V, Form> forms(Level level) {
         var forms = new LinkedHashMap<V, Form>();
-        if (!box.small()) {
+        if (incremental()) {
             requireScan();
+            if (remote != null) return remote.forms();
             scan.meshes().forEach((p, m) -> forms.put(p, new Form(m)));
         } else
             for (var p : box.positions())
@@ -110,9 +172,9 @@ final class VolumeDraft {
 
     List<Preview> previews(Level level, List<Face> faces, boolean add) {
         if (!current(level)) throw new Problem("edit.volume_stale");
-        if (box.small()) {
+        if (!incremental()) {
             if (base == null) base = box.read(level);
-            return solve(base, faces, add, versions);
+            return solve(base, faces, add, versions, "");
         }
         requireScan();
         if (future == null || !faces.equals(pending) || adding != add) {
@@ -121,7 +183,18 @@ final class VolumeDraft {
             pending = fixed;
             adding = add;
             var corners = targets(level);
-            future = CompletableFuture.supplyAsync(() -> solve(scan.body(), fixed, add, corners));
+            var source = scan;
+            var snapshot = remote;
+            String prefix = payload("");
+            future =
+                    CompletableFuture.supplyAsync(
+                            () ->
+                                    solve(
+                                            snapshot == null ? source.body() : snapshot.body(),
+                                            fixed,
+                                            add,
+                                            corners,
+                                            prefix));
         }
         if (!future.isDone()) throw new Problem("hud.wait");
         try {
@@ -132,7 +205,8 @@ final class VolumeDraft {
         }
     }
 
-    private List<Preview> solve(Body body, List<Face> faces, boolean add, List<CellVersion> read) {
+    private List<Preview> solve(
+            Body body, List<Face> faces, boolean add, List<CellVersion> read, String prefix) {
         var options = box.choices(body, faces, add);
         var out = new ArrayList<Preview>();
         for (var choice : options) {
@@ -144,7 +218,7 @@ final class VolumeDraft {
             out.add(
                     new Preview(
                             add ? Action.VOLUME_ADD : Action.VOLUME_CUT,
-                            payload(patch.encode()),
+                            prefix + patch.encode(),
                             read,
                             region,
                             !add,

@@ -27,20 +27,47 @@ public final class ClientSync {
     public static final class Registration {
         @SubscribeEvent
         public static void setup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
-            event.enqueueWork(() -> Wire.onReply(ClientSync::receive));
+            event.enqueueWork(
+                    () -> {
+                        Wire.onReply(ClientSync::receive);
+                        Wire.onGeometry(
+                                page -> {
+                                    var level = Minecraft.getInstance().level;
+                                    var receiver = remote(page.id(), page.dimension());
+                                    if (level != null && receiver != null)
+                                        receiver.accept(level, page);
+                                });
+                    });
         }
     }
 
     @SubscribeEvent
     public static void unload(ChunkEvent.Unload e) {
-        if (e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel l)
+        if (e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel l) {
             Cells.of(l).unload(e.getChunk().getPos().toLong());
+            var volume = Editor.INSTANCE.session.volume();
+            if (volume != null && l == Minecraft.getInstance().level)
+                volume.unload(e.getChunk().getPos());
+        }
+    }
+
+    private static RemoteVolume remote(UUID id, String dimension) {
+        var volume = Editor.INSTANCE.session.volume();
+        if (volume == null || volume.remote() == null) return null;
+        var remote = volume.remote();
+        return remote.matches(id, dimension) ? remote : null;
     }
 
     public static void receive(Wire.Reply r) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         if (level == null || !WorldQueries.dim(level).equals(r.dimension())) return;
+        var receiver = remote(r.id(), r.dimension());
+        if (receiver != null) {
+            receiver.reply(level, r);
+            if (mc.player != null) mc.player.displayClientMessage(r.message(), true);
+            return;
+        }
         var cells = Cells.of(level);
         Map<BlockPos, Cells.Cell> prepared = new LinkedHashMap<>();
         for (var u : r.updates()) {
@@ -84,6 +111,9 @@ public final class ClientSync {
                 mc.player.displayClientMessage(r.message(), true);
                 return;
             }
+            if (r.status() == Wire.Status.CONFLICT
+                    && r.id().equals(Editor.INSTANCE.session.pending()))
+                Editor.INSTANCE.focus.clear();
             Editor.INSTANCE.session.reply(r);
             mc.player.displayClientMessage(
                     Component.literal("Curvemeow · ").append(r.message()), true);

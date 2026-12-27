@@ -13,6 +13,7 @@ public enum Action {
     BATCH_ADD("batchAdd"),
     SPLIT("split"),
     REBUILD("rebuild"),
+    SCAN_VOLUME("scanVolume"),
     VOLUME_CUT("volumeCut"),
     VOLUME_ADD("volumeAdd"),
     VOLUME_UNDO("volumeUndo"),

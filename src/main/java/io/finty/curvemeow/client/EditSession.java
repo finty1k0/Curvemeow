@@ -157,7 +157,10 @@ final class EditSession {
             if (keep != null && mc.level != null) select(keep);
         } else if (selection != null && r.status() == Wire.Status.CONFLICT) {
             paint = null;
-            selection = new Target(CellVersion.at(mc.level, target()), pinned(), volume);
+            if (volume != null && volume.incremental()) {
+                volume.close();
+                select(target(), new VolumeDraft(volume.first, volume.second, mc.level));
+            } else selection = new Target(CellVersion.at(mc.level, target()), pinned(), volume);
             cancelPreview();
         }
     }
@@ -190,7 +193,7 @@ final class EditSession {
         hover = pos;
         selection =
                 new Target(
-                        volume != null && !mc.level.hasChunkAt(pos)
+                        volume != null && !VolumeDraft.present(mc.level, pos)
                                 ? new CellVersion(pos, 0, 0, "minecraft:air")
                                 : CellVersion.at(mc.level, pos),
                         true,

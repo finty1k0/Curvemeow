@@ -146,6 +146,8 @@
   "curvemeow.mpd.mismatch": "面与节点冲突 %s",
   "curvemeow.mpd.unsupported": "不支持的几何指令 %s",
   "curvemeow.mpd.limit": "三角形过多",
+  "curvemeow.edit.scan_timeout": "选区扫描超时，请重新框选。",
+  "curvemeow.edit.scan_failed": "未能扫描选区（%s）",
   "curvemeow.edit.remote_disabled": "此选区需要加载远处区块，请检查服务端配置 selection.remoteAccess。",
   "curvemeow.edit.load_timeout": "加载区块 %s 超时。",
   "curvemeow.edit.bounds": "区块未加载或越界",

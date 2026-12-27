@@ -3,6 +3,7 @@ package io.finty.curvemeow.forge;
 import io.finty.curvemeow.diagnostic.Problem;
 import io.finty.curvemeow.geometry.*;
 import io.finty.curvemeow.modeling.Assembly;
+import io.finty.curvemeow.templates.Design;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -65,6 +66,19 @@ public final class SelectionScan {
 
     public boolean advance(
             Level level, long deadline, java.util.function.Predicate<SectionIndex.Part> available) {
+        return advance(level, deadline, available, null);
+    }
+
+    /** Stream previews without retaining a second copy of the entire selection on the server. */
+    public interface Output {
+        void section(int ordinal, BitSet cubes, Map<Integer, Design> designs);
+    }
+
+    public boolean advance(
+            Level level,
+            long deadline,
+            java.util.function.Predicate<SectionIndex.Part> available,
+            Output output) {
         var cells = Cells.of(level);
         while (count() < index.count()) {
             var part = remote ? index.columnPart(count()) : index.part(count());
@@ -77,6 +91,8 @@ public final class SelectionScan {
             var section = chunk.getSection(level.getSectionIndex(lo.getY()));
             mix(part.key());
             if (!remote) mix(version.epoch());
+            var mask = output == null ? null : new BitSet();
+            var designs = output == null ? null : new LinkedHashMap<Integer, Design>();
             if (!section.hasOnlyAir()) {
                 var local = new HashMap<V, Mesh>();
                 boolean cubes = true;
@@ -97,6 +113,11 @@ public final class SelectionScan {
                         mix(cell.design().hashCode());
                         mix(Objects.hashCode(cell.surface()));
                     }
+                    if (output != null) {
+                        if (cell == null) mask.set(i);
+                        else designs.put(i, cell.design());
+                        continue;
+                    }
                     var mesh = WorldQueries.current(level, p).shape().mesh();
                     if (mesh != Mesh.CUBE) cubes = false;
                     local.put(Coordinates.v(p.subtract(box.min())), mesh);
@@ -104,6 +125,7 @@ public final class SelectionScan {
                 if (cubes && local.size() == part.size()) full.add(part);
                 else occupied.putAll(local);
             }
+            if (output != null) output.section(count(), mask, designs);
             versions.add(version);
             if (System.nanoTime() >= deadline) break;
         }

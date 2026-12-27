@@ -53,6 +53,7 @@ final class DecalScreen extends Screen {
             }
             if (session.target() == null || !session.enabled())
                 throw new io.finty.curvemeow.diagnostic.Problem("draft.aim");
+            if (session.volume() != null) session.volume().startScan();
             session.paint = new DecalDraft(mode, id);
             onClose();
         } catch (RuntimeException e) {

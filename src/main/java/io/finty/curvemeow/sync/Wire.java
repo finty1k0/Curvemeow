@@ -61,9 +61,9 @@ public final class Wire {
     private static final SimpleChannel BUS =
             NetworkRegistry.newSimpleChannel(
                     ResourceLocation.fromNamespaceAndPath("curvemeow", "edit"),
-                    () -> "6",
-                    "6"::equals,
-                    "6"::equals);
+                    () -> "7",
+                    "7"::equals,
+                    "7"::equals);
     private static final Map<Object, Assembly> transfers = new WeakHashMap<>();
 
     private record Up(byte[] data) {}
@@ -72,6 +72,20 @@ public final class Wire {
 
     private static BiConsumer<ServerPlayer, Request> server;
     private static Consumer<Reply> client;
+    private static Consumer<Geometry> geometry;
+
+    /** A negative cell starts a clipped section with a cube bitmap. Other rows carry MPD shapes. */
+    public record Row(int section, int cell, byte[] data) {}
+
+    public record Geometry(UUID id, String dimension, List<Row> rows, String stamp) {}
+
+    public static void onGeometry(Consumer<Geometry> handler) {
+        geometry = Objects.requireNonNull(handler);
+    }
+
+    public static void send(ServerPlayer player, Geometry page) {
+        encode(player, null, null, page);
+    }
 
     public static void onReply(Consumer<Reply> handler) {
         client = Objects.requireNonNull(handler);
@@ -168,18 +182,34 @@ public final class Wire {
     }
 
     private static void encode(ServerPlayer p, Request r, Reply reply) {
+        encode(p, r, reply, null);
+    }
+
+    private static void encode(ServerPlayer p, Request r, Reply reply, Geometry page) {
         try {
             var bytes = new ByteArrayOutputStream();
             try (var out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
-                UUID id = p == null ? r.id : reply.id;
+                UUID id = p == null ? r.id : page != null ? page.id : reply.id;
                 out.writeLong(id.getMostSignificantBits());
                 out.writeLong(id.getLeastSignificantBits());
-                string(out, p == null ? r.dimension : reply.dimension);
+                string(
+                        out,
+                        p == null ? r.dimension : page != null ? page.dimension : reply.dimension);
+                if (p != null) out.writeBoolean(page != null);
                 if (p == null) {
                     string(out, r.action.id());
                     out.writeInt(r.targets.size());
                     for (var t : r.targets) target(out, t);
                     string(out, r.text);
+                } else if (page != null) {
+                    string(out, page.stamp);
+                    out.writeInt(page.rows.size());
+                    for (var row : page.rows) {
+                        out.writeInt(row.section);
+                        out.writeShort(row.cell);
+                        out.writeInt(row.data.length);
+                        out.write(row.data);
+                    }
                 } else {
                     string(out, Component.Serializer.toJson(reply.message));
                     string(out, reply.status.name());
@@ -254,6 +284,23 @@ public final class Wire {
                 List<CellVersion> targets = new ArrayList<>();
                 for (int i = 0; i < count; i++) targets.add(target(in));
                 server.accept(p, new Request(id, dimension, action, targets, string(in, 2 << 20)));
+            } else if (in.readBoolean()) {
+                String stamp = string(in, 32);
+                int count = in.readInt();
+                if (count < 0 || count > 4096) throw new IOException("Invalid geometry page");
+                var rows = new ArrayList<Row>();
+                for (int i = 0; i < count; i++) {
+                    int section = in.readInt(), cell = in.readShort(), length = in.readInt();
+                    if (section < 0
+                            || cell < -1
+                            || cell >= 4096
+                            || length < 0
+                            || length > (cell < 0 ? 512 : 2 << 20)
+                            || length > in.available())
+                        throw new IOException("Invalid geometry row");
+                    rows.add(new Row(section, cell, in.readNBytes(length)));
+                }
+                geometry.accept(new Geometry(id, dimension, rows, stamp));
             } else {
                 Component message =
                         Objects.requireNonNull(Component.Serializer.fromJson(string(in, 8192)));
