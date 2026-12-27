@@ -120,7 +120,7 @@ public final class EditTasks {
         if (q.active != null) throw new IllegalStateException("Task busy");
         scan(p, q);
         if (!q.recover.isEmpty()) throw new IllegalStateException("Recovering an interrupted edit");
-        BatchEdits.groups(p.serverLevel(), plan);
+        BatchValidation.groups(p.serverLevel(), plan);
         q.active = new Job(plan, group, commit, callback);
         return q.active.id;
     }
@@ -263,7 +263,7 @@ public final class EditTasks {
             this.group = group;
             this.commit = commit;
             this.callback = callback;
-            pages = BatchEdits.parts(plan);
+            pages = BatchValidation.parts(plan);
             sections = (int) pages.stream().map(Job::section).distinct().count();
         }
 
@@ -332,11 +332,11 @@ public final class EditTasks {
                     var change = applied.peek();
                     var pos = change.pos();
                     if (!loaded(p, pos)) return;
-                    var now = BatchEdits.read(p, pos);
+                    var now = BatchValidation.read(p, pos);
                     if (now.state().equals(change.after())
                             && (!observed.containsKey(pos)
                                     || observed.get(pos).matchesReload(now))) {
-                        BatchEdits.publish(level, Map.of(pos, change.before()));
+                        BatchExecutor.publish(level, Map.of(pos, change.before()));
                     } else if (!now.state().equals(change.before()))
                         error = "External change preserved at " + pos.toShortString();
                     applied.pop();
@@ -351,7 +351,7 @@ public final class EditTasks {
                 do {
                     var page = pages.get(checked);
                     if (!loaded(p, page.before().keySet().iterator().next())) return;
-                    BatchEdits.validatePart(p, page, true);
+                    BatchValidation.validatePage(p, page);
                     checked++;
                 } while (checked < pages.size() && System.nanoTime() < stop);
                 return;
@@ -365,7 +365,7 @@ public final class EditTasks {
             if (written < pages.size()) {
                 var page = pages.get(written);
                 if (!loaded(p, page.before().keySet().iterator().next())) return;
-                BatchEdits.validatePart(p, page, true);
+                BatchValidation.validatePage(p, page);
                 if (!page.after().isEmpty())
                     EditJournal.mark(journal, applied.size() + page.after().size());
                 page.after()
@@ -376,14 +376,8 @@ public final class EditTasks {
                                                         pos,
                                                         page.before().get(pos).state(),
                                                         state)));
-                if (!page.after().isEmpty()) BatchEdits.publish(level, page.after());
-                for (var pos : page.before().keySet()) {
-                    var now = BatchEdits.read(p, pos);
-                    if (!now.state()
-                            .equals(page.after().getOrDefault(pos, page.before().get(pos).state())))
-                        throw new Conflict(pos);
-                    observed.put(pos, now);
-                }
+                if (!page.after().isEmpty()) BatchExecutor.publish(level, page.after());
+                BatchExecutor.observe(p, page, observed, Conflict::new);
                 written++;
                 if (written == pages.size() || section(page) != section(pages.get(written)))
                     completed++;
@@ -393,18 +387,12 @@ public final class EditTasks {
                 var page = pages.get(verified);
                 if (!loaded(p, page.before().keySet().iterator().next())) return;
                 for (var pos : page.before().keySet())
-                    if (!observed.get(pos).matchesReload(BatchEdits.read(p, pos)))
+                    if (!observed.get(pos).matchesReload(BatchValidation.read(p, pos)))
                         throw new Conflict(pos);
                 verified++;
                 if (System.nanoTime() >= stop) return;
             }
-            var entry =
-                    new EditHistory.Transaction(
-                            id,
-                            new EditSnapshot(plan.dimension(), plan.actor(), plan.before()),
-                            new EditSnapshot(plan.dimension(), plan.actor(), observed),
-                            plan.after().keySet(),
-                            group);
+            var entry = BatchExecutor.verified(id, plan, observed, group);
             clear();
             commit.accept(entry);
             done = true;

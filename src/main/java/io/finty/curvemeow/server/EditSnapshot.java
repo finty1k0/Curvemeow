@@ -39,12 +39,12 @@ public final class EditSnapshot {
     public static EditSnapshot capture(ServerPlayer player, Iterable<BlockPos> positions) {
         var cells = new LinkedHashMap<BlockPos, Snapshot>();
         for (var pos : positions) {
-            cells.computeIfAbsent(pos.immutable(), p -> BatchEdits.read(player, p));
+            cells.computeIfAbsent(pos.immutable(), p -> BatchValidation.read(player, p));
         }
         if (cells.isEmpty()) throw new IllegalArgumentException("Empty snapshot");
         var level = player.serverLevel();
         var plan = new Plan(WorldQueries.dim(level), player.getUUID(), cells, Map.of());
-        BatchEdits.groups(level, plan);
+        BatchValidation.groups(level, plan);
         return new EditSnapshot(plan.dimension(), plan.actor(), plan.before());
     }
 
