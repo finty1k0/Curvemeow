@@ -26,23 +26,57 @@ final class VolumeJobs {
     private final boolean add;
     private final Map<BlockPos, BatchEdits.Snapshot> before = new LinkedHashMap<>();
     private CompletableFuture<Shape> result;
-    private Iterator<V> targets;
+    private Iterator<BlockPos> targets;
+    private BlockPos next;
+    private final ChunkWindow window = new ChunkWindow();
+    private final boolean remote;
+    private Cells.Watch watch;
     private UUID task;
 
-    private record Shape(BodyPartition.Parts split, Map<V, Mesh> region) {}
+    private record Shape(
+            BodyPartition.Parts split, Map<V, Mesh> region, List<BlockPos> positions) {}
+
+    private Shape ordered(BodyPartition.Parts split, Map<V, Mesh> region) {
+        var positions =
+                region.keySet().stream()
+                        .map(v -> scan.box.min().offset(WorldQueries.pos(v)))
+                        .sorted(
+                                Comparator.comparingLong(
+                                                (BlockPos pos) ->
+                                                        net.minecraft.world.level.ChunkPos.asLong(
+                                                                pos))
+                                        .thenComparing(BlockPos::compareTo))
+                        .toList();
+        return new Shape(split, region, positions);
+    }
 
     static void unload(ServerLevel level) {
-        jobs.remove(level);
+        var map = jobs.remove(level);
+        if (map != null) map.values().forEach(VolumeJobs::close);
+    }
+
+    static void leave(ServerPlayer player) {
+        for (var map : jobs.values()) {
+            var job = map.remove(player.getUUID());
+            if (job != null) job.close();
+        }
+    }
+
+    private void close() {
+        window.close();
+        if (watch != null) watch.close();
+        if (result != null && !result.isDone()) result.cancel(false);
     }
 
     private VolumeJobs(Wire.Request r, Selection box) {
         this.r = r;
-        scan = new SelectionScan(box);
         add = r.action() == Action.VOLUME_ADD;
         int end = r.text().indexOf(':');
         if (end < 0 && r.action() != Action.VOLUME_UNDO) throw new Problem("edit.targets");
         payload = r.text().substring(end + 1);
         stamp = end < 0 ? "" : r.text().substring(0, end);
+        remote = stamp.startsWith("r");
+        scan = new SelectionScan(box, remote);
     }
 
     static boolean accept(ServerPlayer p, Wire.Request r) {
@@ -53,7 +87,7 @@ final class VolumeJobs {
                 if (active.task != null) EditTasks.control(p, active.task, "cancel");
                 else {
                     jobsHere.remove(p.getUUID());
-                    if (active.result != null) active.result.cancel(false);
+                    active.close();
                     Wire.send(
                             p,
                             new Wire.Reply(
@@ -73,9 +107,16 @@ final class VolumeJobs {
                         .contains(r.action())) return false;
         try {
             var box = new Selection(r.targets().get(0).pos(), r.targets().get(1).pos());
-            if (box.small()) return false;
+            if (box.small() && !r.text().startsWith("r")) return false;
             if (!p.isCreative() || !WorldQueries.dim(p.serverLevel()).equals(r.dimension()))
                 throw new Problem("edit.mode");
+            var level = p.serverLevel();
+            for (var corner : List.of(box.min(), box.max())) {
+                if (!level.isInWorldBounds(corner)
+                        || !level.getWorldBorder().isWithinBounds(corner))
+                    throw new Problem("edit.bounds");
+                if (!level.mayInteract(p, corner)) throw new Problem("edit.access");
+            }
             var map = jobs.computeIfAbsent(p.serverLevel(), k -> new HashMap<>());
             if (map.containsKey(p.getUUID()) || EditTasks.busy(p) || r.id().equals(last.get(p)))
                 throw new Problem("edit.changed");
@@ -115,6 +156,7 @@ final class VolumeJobs {
                                     null,
                                     0,
                                     List.of()));
+                    j.close();
                     map.remove(p.getUUID());
                     return;
                 }
@@ -137,8 +179,25 @@ final class VolumeJobs {
                                     0,
                                     List.of()));
                 }
-            } else j.step(p);
+            } else {
+                j.step(p);
+                if (j.task == null && p.tickCount % 10 == 0)
+                    Wire.send(
+                            p,
+                            new Wire.Reply(
+                                    j.r.id(),
+                                    j.r.dimension(),
+                                    Messages.text(
+                                            "hud.scanning",
+                                            j.scan.count(),
+                                            j.scan.box.sections().count()),
+                                    Wire.Status.PROGRESS,
+                                    null,
+                                    0,
+                                    List.of()));
+            }
         } catch (RuntimeException e) {
+            j.close();
             map.remove(p.getUUID());
             reject(p, j.r, e);
         }
@@ -158,7 +217,7 @@ final class VolumeJobs {
     }
 
     private Shape compute() {
-        if (r.action() == Action.DECAL) return new Shape(null, scan.meshes());
+        if (r.action() == Action.DECAL) return ordered(null, scan.meshes());
         var patch = VolumePatch.decode(payload);
         var choice =
                 scan.box.choices(scan.body(), patch.faces(), add).stream()
@@ -166,7 +225,7 @@ final class VolumeJobs {
                         .findFirst()
                         .orElseThrow(() -> new Problem("history.seed"));
         V origin = Coordinates.v(scan.box.min());
-        return new Shape(
+        return ordered(
                 BodyPartition.indexed(choice.result(), origin),
                 BodyPartition.indexed(choice.region(), origin).cells());
     }
@@ -182,8 +241,11 @@ final class VolumeJobs {
             return;
         }
         long deadline = System.nanoTime() + 3000000;
+        if (watch == null) watch = Cells.of(l).watch(scan.box);
+        if (watch.stale()) throw new Problem("edit.volume_stale");
         if (result == null) {
-            if (!scan.advance(l, deadline)) return;
+            if (!scan.advance(l, deadline, part -> window.acquire(p, part.min()))) return;
+            window.close();
             if (!stamp.equals(scan.stamp()) || !scan.current(l))
                 throw new Problem("edit.volume_stale");
             result = CompletableFuture.supplyAsync(this::compute);
@@ -191,16 +253,21 @@ final class VolumeJobs {
         }
         if (!result.isDone()) return;
         var shape = result.join();
-        if (targets == null) targets = shape.region.keySet().iterator();
-        while (targets.hasNext()) {
-            var pos = scan.box.min().offset(WorldQueries.pos(targets.next()));
+        if (targets == null) targets = shape.positions.iterator();
+        while (next != null || targets.hasNext()) {
+            if (next == null) next = targets.next();
+            var pos = next;
             if (!scan.box.contains(pos)) throw new Problem("edit.outside_volume");
+            if (!window.acquire(p, pos)) return;
             var saved = BatchEdits.read(p, pos);
+            next = null;
             if (saved.state().group() != null) throw new Problem("edit.volume_group");
             before.put(pos, saved);
             if (System.nanoTime() > deadline) return;
         }
-        if (!scan.current(l)) throw new Problem("edit.volume_stale");
+        window.close();
+        if (watch.stale() || !scan.current(l)) throw new Problem("edit.volume_stale");
+        watch.close();
         var after =
                 r.action() == Action.DECAL
                         ? DecalEdits.resolve(

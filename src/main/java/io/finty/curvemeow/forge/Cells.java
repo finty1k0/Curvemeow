@@ -88,7 +88,36 @@ public final class Cells {
         return sectionRevisions.getOrDefault(key, 0L);
     }
 
+    private final java.util.concurrent.CopyOnWriteArrayList<Watch> watches =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Tracks changes even if a scanned column leaves memory before planning finishes. */
+    public final class Watch implements AutoCloseable {
+        private final Selection box;
+        private volatile boolean stale;
+
+        private Watch(Selection box) {
+            this.box = box;
+        }
+
+        public boolean stale() {
+            return stale;
+        }
+
+        @Override
+        public void close() {
+            watches.remove(this);
+        }
+    }
+
+    public Watch watch(Selection box) {
+        var watch = new Watch(box);
+        watches.add(watch);
+        return watch;
+    }
+
     public void changed(BlockPos p) {
+        for (var watch : watches) if (watch.box.contains(p)) watch.stale = true;
         sectionRevisions.merge(
                 net.minecraft.core.SectionPos.asLong(p.getX() >> 4, p.getY() >> 4, p.getZ() >> 4),
                 1L,

@@ -189,6 +189,7 @@
   "curvemeow.hud.points": "%s   Faces %s   Points %s/%s",
   "curvemeow.hud.node": "%s node   %s curve   RMB finish face",
   "curvemeow.hud.pick": "RMB pick   Arrows move   %s preview",
+  "curvemeow.hud.scanning": "Scanning selection · %s/%s sections",
   "curvemeow.hud.wait": "Waiting for server…",
   "curvemeow.draft.added": "Face added. Keep drawing or pick Cut / Fill.",
   "curvemeow.draft.finish": "Right-click to finish this face",

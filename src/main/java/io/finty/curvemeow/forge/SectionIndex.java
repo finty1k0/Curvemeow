@@ -40,6 +40,14 @@ public record SectionIndex(BlockPos min, BlockPos max) implements Iterable<Secti
                 + ((x >> 4) - (min.getX() >> 4));
     }
 
+    /**
+     * Walk all heights of one column before releasing its ticket. Directory ordinals stay Y/Z/X.
+     */
+    public Part columnPart(long i) {
+        int height = 1 + (max.getY() >> 4) - (min.getY() >> 4);
+        return part(i / height + i % height * dx() * dz());
+    }
+
     public Part part(long i) {
         if (i < 0 || i >= count()) throw new IndexOutOfBoundsException();
         int x = ((min.getX() >> 4) + (int) (i % dx())) << 4,

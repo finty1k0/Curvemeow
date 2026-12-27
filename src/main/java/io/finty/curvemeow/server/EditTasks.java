@@ -144,6 +144,18 @@ public final class EditTasks {
     }
 
     @SubscribeEvent
+    public static void logout(
+            net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) VolumeJobs.leave(player);
+    }
+
+    @SubscribeEvent
+    public static void changeDimension(
+            net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) VolumeJobs.leave(player);
+    }
+
+    @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel l) {
             levels.remove(l);
@@ -185,11 +197,13 @@ public final class EditTasks {
         var j = q.active;
         if (!p.isAlive() || !p.isCreative()) {
             j.paused = true;
+            j.window.close();
             return;
         }
         try {
             j.step(p);
         } catch (RuntimeException failure) {
+            j.window.close();
             if (j.rollback) {
                 j.paused = true;
                 j.error = failure.toString();
@@ -199,6 +213,7 @@ public final class EditTasks {
             j.rollback = true;
             j.paused = false;
         }
+        if (j.done || j.paused) j.window.close();
         if (!j.done) return;
         q.active = null;
         var info = j.info();
@@ -213,6 +228,8 @@ public final class EditTasks {
 
     private static final class Job {
         final UUID id = UUID.randomUUID();
+        final ChunkWindow window = new ChunkWindow();
+        boolean waiting;
         final Plan plan;
         final List<Plan> pages;
         final UUID group;
@@ -273,6 +290,7 @@ public final class EditTasks {
                                                             : written < pages.size()
                                                                     ? "applying"
                                                                     : "verifying";
+            if (waiting && !done && !paused) status = rollback ? "loading_rollback" : "loading";
             return new Progress(
                     id,
                     status,
@@ -284,6 +302,7 @@ public final class EditTasks {
         }
 
         void step(ServerPlayer p) {
+            waiting = false;
             var level = p.serverLevel();
             long stop = System.nanoTime() + 3000000L;
             if (recovery != null) {
@@ -303,13 +322,11 @@ public final class EditTasks {
                 while (!applied.isEmpty() && budget-- > 0) {
                     var change = applied.peek();
                     var pos = change.pos();
-                    if (!level.hasChunkAt(pos)) {
-                        paused = true;
-                        return;
-                    }
+                    if (!loaded(p, pos)) return;
                     var now = BatchEdits.read(p, pos);
                     if (now.state().equals(change.after())
-                            && (!observed.containsKey(pos) || observed.get(pos).equals(now))) {
+                            && (!observed.containsKey(pos)
+                                    || observed.get(pos).matchesReload(now))) {
                         BatchEdits.publish(level, Map.of(pos, change.before()));
                     } else if (!now.state().equals(change.before()))
                         error = "External change preserved at " + pos.toShortString();
@@ -324,8 +341,8 @@ public final class EditTasks {
             if (checked < pages.size()) {
                 do {
                     var page = pages.get(checked);
-                    if (!loaded(level, page)) return;
-                    BatchEdits.validatePart(p, page);
+                    if (!loaded(p, page.before().keySet().iterator().next())) return;
+                    BatchEdits.validatePart(p, page, true);
                     checked++;
                 } while (checked < pages.size() && System.nanoTime() < stop);
                 return;
@@ -338,8 +355,8 @@ public final class EditTasks {
             }
             if (written < pages.size()) {
                 var page = pages.get(written);
-                if (!loaded(level, page)) return;
-                BatchEdits.validatePart(p, page);
+                if (!loaded(p, page.before().keySet().iterator().next())) return;
+                BatchEdits.validatePart(p, page, true);
                 if (!page.after().isEmpty())
                     EditJournal.mark(journal, applied.size() + page.after().size());
                 page.after()
@@ -365,9 +382,10 @@ public final class EditTasks {
             }
             while (verified < pages.size()) {
                 var page = pages.get(verified);
-                if (!loaded(level, page)) return;
+                if (!loaded(p, page.before().keySet().iterator().next())) return;
                 for (var pos : page.before().keySet())
-                    if (!observed.get(pos).equals(BatchEdits.read(p, pos))) throw new Conflict(pos);
+                    if (!observed.get(pos).matchesReload(BatchEdits.read(p, pos)))
+                        throw new Conflict(pos);
                 verified++;
                 if (System.nanoTime() >= stop) return;
             }
@@ -383,10 +401,13 @@ public final class EditTasks {
             done = true;
         }
 
-        private boolean loaded(ServerLevel l, Plan page) {
-            if (l.hasChunkAt(page.before().keySet().iterator().next())) return true;
-            paused = true;
-            return false;
+        private boolean loaded(ServerPlayer player, BlockPos pos) {
+            if (!ServerConfig.remote(player) && !player.serverLevel().hasChunkAt(pos)) {
+                paused = true;
+                return false;
+            }
+            waiting = !window.acquire(player, pos);
+            return !waiting;
         }
 
         private void clear() {

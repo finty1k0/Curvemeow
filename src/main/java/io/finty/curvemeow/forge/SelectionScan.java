@@ -15,6 +15,7 @@ import java.util.*;
 public final class SelectionScan {
     public final Selection box;
     private final SectionIndex index;
+    private final boolean remote;
     private final List<SectionIndex.Version> versions = new ArrayList<>();
     private final List<SectionIndex.Part> full = new ArrayList<>();
     private final Map<V, Mesh> occupied = new TreeMap<>();
@@ -22,12 +23,17 @@ public final class SelectionScan {
     private BlockState material;
 
     public SelectionScan(Selection box) {
+        this(box, false);
+    }
+
+    public SelectionScan(Selection box, boolean remote) {
+        this.remote = remote;
         this.box = box;
         index = box.sections();
     }
 
     public String stamp() {
-        return Long.toUnsignedString(hash, 16);
+        return (remote ? "r" : "") + Long.toUnsignedString(hash, 16);
     }
 
     public BlockState material() {
@@ -39,8 +45,13 @@ public final class SelectionScan {
     }
 
     public boolean current(Level level) {
-        for (int i = 0; i < versions.size(); i++)
-            if (!index.part(i).version(level).equals(versions.get(i))) return false;
+        // On the server a live Cells.Watch spans releases and the second scan verifies the stamp.
+        for (int i = 0; i < versions.size(); i++) {
+            var now = (remote ? index.columnPart(i) : index.part(i)).version(level);
+            var then = versions.get(i);
+            if (remote && now.epoch() != then.epoch()) continue;
+            if (!now.equals(then)) return false;
+        }
         return true;
     }
 
@@ -49,9 +60,15 @@ public final class SelectionScan {
     }
 
     public boolean advance(Level level, long deadline) {
+        return advance(level, deadline, part -> true);
+    }
+
+    public boolean advance(
+            Level level, long deadline, java.util.function.Predicate<SectionIndex.Part> available) {
         var cells = Cells.of(level);
         while (count() < index.count()) {
-            var part = index.part(count());
+            var part = remote ? index.columnPart(count()) : index.part(count());
+            if (!available.test(part)) return false;
             var lo = part.min();
             var version = part.version(level);
             var chunk = level.getChunkSource().getChunkNow(lo.getX() >> 4, lo.getZ() >> 4);
@@ -59,7 +76,7 @@ public final class SelectionScan {
                 throw new Problem("edit.missing");
             var section = chunk.getSection(level.getSectionIndex(lo.getY()));
             mix(part.key());
-            mix(version.epoch());
+            if (!remote) mix(version.epoch());
             if (!section.hasOnlyAir()) {
                 var local = new HashMap<V, Mesh>();
                 boolean cubes = true;
@@ -73,7 +90,13 @@ public final class SelectionScan {
                     if (material == null) material = state;
                     mix(i);
                     mix(Block.getId(state));
-                    mix(cells.revision(p));
+                    var cell = cells.at(p);
+                    if (!remote) mix(cells.revision(p));
+                    else if (cell != null) {
+                        mix(cell.revision());
+                        mix(cell.design().hashCode());
+                        mix(Objects.hashCode(cell.surface()));
+                    }
                     var mesh = WorldQueries.current(level, p).shape().mesh();
                     if (mesh != Mesh.CUBE) cubes = false;
                     local.put(Coordinates.v(p.subtract(box.min())), mesh);

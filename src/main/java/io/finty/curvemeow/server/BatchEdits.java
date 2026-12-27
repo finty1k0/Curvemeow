@@ -41,6 +41,22 @@ public final class BatchEdits {
     }
 
     public record Snapshot(State state, CellVersion stamp) {
+        // Loaded revisions stay strict. Only plain, ungrouped cubes lose their revision on unload.
+        boolean matchesReload(Snapshot current) {
+            if (stamp.epoch() == current.stamp.epoch()) return equals(current);
+            return stamp.epoch() != 0
+                    && stamp.pos().equals(current.stamp.pos())
+                    && stamp.block().equals(current.stamp.block())
+                    && state.block.equals(current.state.block)
+                    && Objects.equals(state.group, current.state.group)
+                    && Objects.equals(state.surface, current.state.surface)
+                    && state.design.sameContent(current.state.design)
+                    && (stamp.revision() == current.stamp.revision()
+                            || current.stamp.revision() == 0
+                                    && state.group == null
+                                    && state.design.equals(Design.CUBE));
+        }
+
         @Deprecated
         public io.finty.curvemeow.sync.Wire.Target version() {
             return io.finty.curvemeow.sync.Wire.Target.from(stamp);
@@ -227,6 +243,10 @@ public final class BatchEdits {
     }
 
     static void validatePart(ServerPlayer player, Plan plan) {
+        validatePart(player, plan, false);
+    }
+
+    static void validatePart(ServerPlayer player, Plan plan, boolean allowReload) {
         ServerLevel l = player.serverLevel();
         require(
                 l.getServer().isSameThread()
@@ -236,7 +256,9 @@ public final class BatchEdits {
         int cost = 0;
         for (var e : plan.before.entrySet()) {
             BlockPos p = e.getKey();
-            if (!read(player, p).equals(e.getValue())) throw new Conflict(p);
+            var actual = read(player, p);
+            if (!(allowReload ? e.getValue().matchesReload(actual) : e.getValue().equals(actual)))
+                throw new Conflict(p);
             State old = e.getValue().state, target = plan.after.get(p);
             if (target == null) continue;
             if (target.surface != null)

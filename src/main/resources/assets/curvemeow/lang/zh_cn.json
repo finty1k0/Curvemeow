@@ -189,6 +189,7 @@
   "curvemeow.hud.points": "%s   面 %s   点 %s/%s",
   "curvemeow.hud.node": "%s 切换插值点   %s 平曲   右键确认面",
   "curvemeow.hud.pick": "右键选点   方向键移动   %s 预览",
+  "curvemeow.hud.scanning": "正在扫描选区 · %s/%s 个区段",
   "curvemeow.hud.wait": "等待服务端确认…",
   "curvemeow.draft.added": "已添加面。继续绘制或使用切削凿 / 补扩铲。",
   "curvemeow.draft.finish": "请右键确认当前面",
