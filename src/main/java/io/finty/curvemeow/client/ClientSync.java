@@ -91,6 +91,7 @@ public final class ClientSync {
     private static void reset() {
         for (var page : queue) if (page.ready != null) page.ready.cancel(false);
         queue.clear();
+        ClientGeometry.clear();
         unloaded.clear();
         running = 0;
         world = null;
@@ -164,6 +165,7 @@ public final class ClientSync {
             launch();
             if (System.nanoTime() >= stop) break;
         }
+        if (world != null) ClientGeometry.tick(world);
         if (!unloaded.isEmpty()) {
             long through = queue.isEmpty() ? Long.MAX_VALUE : queue.getFirst().order - 1;
             unloaded.values().removeIf(v -> v <= through);
@@ -175,6 +177,7 @@ public final class ClientSync {
         if (e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel l) {
             long key = e.getChunk().getPos().toLong();
             if (world == l && !queue.isEmpty()) unloaded.put(key, sequence);
+            if (world == l) ClientGeometry.unload(l, key);
             Cells.of(l).unload(key);
             var volume = Editor.INSTANCE.session.volume();
             if (volume != null && l == Minecraft.getInstance().level)
@@ -237,6 +240,7 @@ public final class ClientSync {
             dirty.add(t.pos());
             if (dirty.size() >= 128 || System.nanoTime() >= deadline) break;
         }
+        ClientGeometry.changed(cells, dirty);
         var sections = new HashSet<Long>();
         for (var p : dirty) {
             sections.add(
