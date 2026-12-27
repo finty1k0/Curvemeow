@@ -11,7 +11,7 @@ import java.util.*;
 /** Only the user's pick, material and outline travel upstream. */
 public final class DecalPatch {
     public static String encode(Stroke s) {
-        var b = ByteBuffer.allocate(1024);
+        var b = ByteBuffer.allocate(2048);
         put(b, s.cell());
         for (V p : s.anchor().points()) b.putLong(p.pack());
         b.put((byte) (s.back() ? 1 : 0)).putLong(s.hit().pack()).put((byte) s.points().size());
@@ -23,15 +23,15 @@ public final class DecalPatch {
     }
 
     private static void put(ByteBuffer b, V p) {
-        for (int i = 0; i < 3; i++) b.putInt(Math.toIntExact(Math.round(p.get(i) * V.S)));
+        for (int i = 0; i < 3; i++) b.putLong(Math.round(p.get(i) * V.S));
     }
 
     private static V read(ByteBuffer b) {
-        return new V(b.getInt(), b.getInt(), b.getInt()).mul(1.0 / V.S);
+        return new V(b.getLong(), b.getLong(), b.getLong()).mul(1.0 / V.S);
     }
 
     public static Stroke decode(String text) {
-        if (text.length() > 1400) throw new Problem("decal.data");
+        if (text.length() > 2800) throw new Problem("decal.data");
         try {
             var b = ByteBuffer.wrap(Base64.getDecoder().decode(text));
             V cell = read(b);

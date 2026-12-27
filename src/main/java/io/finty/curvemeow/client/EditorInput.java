@@ -10,6 +10,20 @@ public final class EditorInput {
 
     private static boolean key(int key, int action, int mods) {
         if (!session.enabled() || session.mc.screen != null || action == GLFW_RELEASE) return false;
+        if (session.pending() != null
+                && session.volume() != null
+                && !session.volume().box.small()
+                && key == GLFW_KEY_ESCAPE) {
+            if (action == GLFW_PRESS)
+                io.finty.curvemeow.sync.Wire.send(
+                        new io.finty.curvemeow.sync.Wire.Request(
+                                session.pending(),
+                                io.finty.curvemeow.forge.WorldQueries.dim(session.mc.level),
+                                io.finty.curvemeow.sync.Action.CANCEL_VOLUME,
+                                java.util.List.of(),
+                                ""));
+            return true;
+        }
         if (session.firstCorner() != null) {
             if (key != GLFW_KEY_ESCAPE) return false;
             editor.stop();

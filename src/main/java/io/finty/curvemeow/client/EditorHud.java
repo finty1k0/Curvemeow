@@ -63,6 +63,8 @@ final class EditorHud {
                             (int) size.y(),
                             (int) size.z(),
                             (long) size.x() * (long) size.y() * (long) size.z()));
+            if (view.volume().waiting())
+                lines.add(tr("hud.sections", view.volume().scanned(), view.volume().sections()));
             if (stale) lines.add(tr("edit.volume_stale"));
         }
         if (view.paint() != null) {

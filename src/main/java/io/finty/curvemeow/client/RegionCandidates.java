@@ -23,8 +23,11 @@ final class RegionCandidates {
         this.options = List.copyOf(options);
         this.adding = adding;
         for (int i = 0; i < options.size(); i++)
-            for (var item : options.get(i).meshes().entrySet())
-                parts.add(new RegionPicker.Part(i, Coordinates.v(item.getKey()), item.getValue()));
+            if (options.get(i).sections().isEmpty())
+                for (var item : options.get(i).meshes().entrySet())
+                    parts.add(
+                            new RegionPicker.Part(
+                                    i, Coordinates.v(item.getKey()), item.getValue()));
     }
 
     boolean multiple() {
@@ -83,6 +86,16 @@ final class RegionCandidates {
             if (!adding && d < start.distanceTo(block.getLocation())) return -1;
             reach = Math.min(reach, d);
         }
-        return RegionPicker.nearest(parts, eye, ray.mul(reach / ray.len()));
+        var near = new ArrayList<>(parts);
+        for (int i = 0; i < options.size(); i++) {
+            var preview = options.get(i);
+            int choice = i;
+            if (!preview.sections().isEmpty())
+                preview.nearby(
+                        eye,
+                        14,
+                        (p, m) -> near.add(new RegionPicker.Part(choice, Coordinates.v(p), m)));
+        }
+        return RegionPicker.nearest(near, eye, ray.mul(reach / ray.len()));
     }
 }

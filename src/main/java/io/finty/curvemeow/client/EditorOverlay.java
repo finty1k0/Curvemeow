@@ -111,19 +111,32 @@ final class EditorOverlay {
             }
             if (preview != null) {
                 if (live && !view.throughSurface()) RenderSystem.enableDepthTest();
+                if (!preview.sections().isEmpty()) {
+                    for (Face f : draft.faces()) wire(f, offset, pose, out);
+                    if (draft.active() != null) wire(draft.active(), offset, pose, out);
+                    for (long key : preview.sections().keySet()) {
+                        var origin =
+                                Coordinates.v(net.minecraft.core.SectionPos.of(key).origin())
+                                        .minus(eye);
+                        var lo = origin.max(offset);
+                        var hi = origin.plus(V.ONE.mul(16)).min(offset.plus(extent));
+                        if (origin.sq() < 128 * 128) box(pose, out, lo, hi.minus(lo), 0x5557f4c5);
+                    }
+                }
                 int color = preview.removal() ? 0xffff795b : 0xff57f4c5;
-                preview.meshes()
-                        .forEach(
-                                (p, m) -> {
-                                    V origin = Coordinates.v(p).minus(eye);
-                                    for (var edge : Outline.features(m))
-                                        line(
-                                                pose,
-                                                out,
-                                                origin.plus(edge.a()).mul(live ? .9998 : 1),
-                                                origin.plus(edge.b()).mul(live ? .9998 : 1),
-                                                color);
-                                });
+                preview.nearby(
+                        eye,
+                        24,
+                        (p, m) -> {
+                            V origin = Coordinates.v(p).minus(eye);
+                            for (var edge : Outline.features(m))
+                                line(
+                                        pose,
+                                        out,
+                                        origin.plus(edge.a()).mul(live ? .9998 : 1),
+                                        origin.plus(edge.b()).mul(live ? .9998 : 1),
+                                        color);
+                        });
             } else {
                 for (Face f : draft.faces()) wire(f, offset, pose, out);
                 if (draft.active() != null) wire(draft.active(), offset, pose, out);
@@ -147,14 +160,14 @@ final class EditorOverlay {
                         preview.removal()
                                 ? (live ? 0x90ff472b : 0x32ff694b)
                                 : (live ? 0x7657f4c5 : 0x3232edcf);
-                preview.meshes()
-                        .forEach(
-                                (p, m) -> {
-                                    V origin = Coordinates.v(p).minus(eye);
-                                    for (Tri t : m.triangles())
-                                        for (V v : t.points())
-                                            vertex(pose, out, origin.plus(v), fill);
-                                });
+                preview.nearby(
+                        eye,
+                        24,
+                        (p, m) -> {
+                            V origin = Coordinates.v(p).minus(eye);
+                            for (Tri t : m.triangles())
+                                for (V v : t.points()) vertex(pose, out, origin.plus(v), fill);
+                        });
                 draw(out);
             }
         } finally {

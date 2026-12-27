@@ -36,7 +36,26 @@ final class SelectionGrid {
         }
         selection = volume.versions();
         List<Cell> cells = new ArrayList<>();
-        for (var version : selection) {
+        List<CellVersion> near = selection;
+        if (selection.isEmpty()) {
+            var box = io.finty.curvemeow.forge.Selection.between(volume.first(), volume.second());
+            var center =
+                    view.hover() != null
+                            ? view.hover()
+                            : BlockPos.containing(
+                                    net.minecraft.client.Minecraft.getInstance()
+                                            .gameRenderer
+                                            .getMainCamera()
+                                            .getPosition());
+            near = new ArrayList<>();
+            for (var p :
+                    BlockPos.betweenClosed(center.offset(-3, -3, -3), center.offset(3, 3, 3))) {
+                if (box.contains(p) && level.hasChunkAt(p) && !level.getBlockState(p).isAir())
+                    near.add(CellVersion.at(level, p));
+            }
+            if (grids.size() > 1024) grids.clear();
+        }
+        for (var version : near) {
             var pos = version.pos();
             if (level.getBlockState(pos).isAir()) continue;
             var mesh = WorldQueries.current(level, pos).shape().mesh();

@@ -33,12 +33,7 @@ final class DecalTool {
                                 session.target().offset(WorldQueries.pos(draft.first.cell())));
         Map<V, Form> forms = new LinkedHashMap<>();
         if (session.volume() == null) forms.put(V.ZERO, session.current().shape());
-        else
-            for (var p : session.volume().box.positions())
-                if (!session.mc.level.getBlockState(p).isAir())
-                    forms.put(
-                            Coordinates.v(p.subtract(session.target())),
-                            WorldQueries.current(session.mc.level, p).shape());
+        else forms.putAll(session.volume().forms(session.mc.level));
         draft.refresh(forms, design);
     }
 
@@ -111,7 +106,10 @@ final class DecalTool {
                         Action.DECAL,
                         session.volume() == null
                                 ? List.of(session.original())
-                                : session.volume().versions,
-                        DecalPatch.encode(session.paint.proposal())));
+                                : session.volume().targets(session.mc.level),
+                        session.volume() == null
+                                ? DecalPatch.encode(session.paint.proposal())
+                                : session.volume()
+                                        .payload(DecalPatch.encode(session.paint.proposal()))));
     }
 }

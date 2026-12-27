@@ -46,6 +46,28 @@ final class VolumeJobs {
     }
 
     static boolean accept(ServerPlayer p, Wire.Request r) {
+        if (r.action() == Action.CANCEL_VOLUME) {
+            var jobsHere = jobs.get(p.serverLevel());
+            var active = jobsHere == null ? null : jobsHere.get(p.getUUID());
+            if (active != null && active.r.id().equals(r.id())) {
+                if (active.task != null) EditTasks.control(p, active.task, "cancel");
+                else {
+                    jobsHere.remove(p.getUUID());
+                    if (active.result != null) active.result.cancel(false);
+                    Wire.send(
+                            p,
+                            new Wire.Reply(
+                                    r.id(),
+                                    active.r.dimension(),
+                                    Messages.text("edit.cancelled"),
+                                    Wire.Status.REJECTED,
+                                    null,
+                                    0,
+                                    List.of()));
+                }
+            }
+            return true;
+        }
         if (r.targets().size() != 2
                 || !Set.of(Action.VOLUME_ADD, Action.VOLUME_CUT, Action.VOLUME_UNDO, Action.DECAL)
                         .contains(r.action())) return false;

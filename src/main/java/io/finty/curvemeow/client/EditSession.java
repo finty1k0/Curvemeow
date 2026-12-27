@@ -104,6 +104,7 @@ final class EditSession {
     void reset() {
         paint = null;
         draft.clear();
+        if (volume() != null) volume().close();
         selection = null;
         Tool.select(null, null);
         draft.setExtent(V.ONE);

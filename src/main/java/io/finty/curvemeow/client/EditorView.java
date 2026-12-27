@@ -26,7 +26,13 @@ record EditorView(
         boolean throughSurface,
         boolean pending,
         boolean resizing) {
-    record Box(BlockPos first, BlockPos second, List<CellVersion> versions) {}
+    record Box(
+            BlockPos first,
+            BlockPos second,
+            List<CellVersion> versions,
+            long sections,
+            int scanned,
+            boolean waiting) {}
 
     record Sketch(
             int grid,
@@ -61,7 +67,15 @@ record EditorView(
                 s.firstCorner(),
                 s.target(),
                 s.hover(),
-                volume == null ? null : new Box(volume.first, volume.second, volume.versions),
+                volume == null
+                        ? null
+                        : new Box(
+                                volume.first,
+                                volume.second,
+                                volume.versions,
+                                volume.box.sections().count(),
+                                volume.scanned(),
+                                volume.waiting()),
                 tool,
                 Sketch.of(s.draft),
                 s.paint == null ? null : s.paint.view(),

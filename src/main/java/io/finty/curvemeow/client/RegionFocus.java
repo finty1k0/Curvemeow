@@ -69,6 +69,9 @@ final class RegionFocus {
         } catch (IllegalArgumentException ex) {
             // A partially constructed patch may not close yet. Report it only on use.
             error = ex;
+            if (ex instanceof Problem p
+                    && (p.key().equals("hud.wait") || p.key().equals("edit.missing")))
+                target = null;
         }
     }
 

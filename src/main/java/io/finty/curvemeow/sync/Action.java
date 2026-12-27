@@ -16,6 +16,7 @@ public enum Action {
     VOLUME_CUT("volumeCut"),
     VOLUME_ADD("volumeAdd"),
     VOLUME_UNDO("volumeUndo"),
+    CANCEL_VOLUME("cancelVolume"),
     UNDO("undo"),
     UNKNOWN("");
 

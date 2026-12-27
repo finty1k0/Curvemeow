@@ -35,6 +35,8 @@ final class Editor {
     }
 
     void tick() {
+        if (session.volume() != null && session.mc.level != null)
+            session.volume().tick(session.mc.level);
         if (session.ready()) {
             if (session.paint != null) DecalTool.aim(session);
             else CursorTargeting.update(session);
@@ -106,7 +108,11 @@ final class Editor {
             if (undo) {
                 session.submit(
                         new Wire.Request(
-                                id, dimension, Action.VOLUME_UNDO, session.volume().versions, ""));
+                                id,
+                                dimension,
+                                Action.VOLUME_UNDO,
+                                session.volume().targets(session.mc.level),
+                                ""));
                 return;
             }
         }

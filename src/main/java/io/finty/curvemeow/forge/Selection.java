@@ -49,8 +49,20 @@ public record Selection(BlockPos min, BlockPos max) {
     }
 
     public List<BlockPos> positions() {
-        if (!small()) throw new Problem("edit.limit");
-        return BlockPos.betweenClosedStream(min, max).map(BlockPos::immutable).toList();
+        // A compatibility view for callers that need ordered individual coordinates.
+        // Use sections() for domains larger than Java List can address.
+        int count = Math.toIntExact(sections().volume());
+        int width = max.getX() - min.getX() + 1, height = max.getY() - min.getY() + 1;
+        return new AbstractList<>() {
+            public int size() {
+                return count;
+            }
+
+            public BlockPos get(int i) {
+                Objects.checkIndex(i, count);
+                return min.offset(i % width, i / width % height, i / width / height);
+            }
+        };
     }
 
     public List<CellVersion> versions(Level level) {
@@ -58,6 +70,11 @@ public record Selection(BlockPos min, BlockPos max) {
     }
 
     public Body read(Level level) {
+        if (!small()) {
+            var scan = new SelectionScan(this);
+            scan.advance(level, Long.MAX_VALUE);
+            return scan.body();
+        }
         Map<V, Mesh> cells = new TreeMap<>();
         for (BlockPos p : positions()) {
             if (!level.hasChunkAt(p)
