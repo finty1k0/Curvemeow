@@ -53,9 +53,7 @@ public final class BatchEdits {
             Map<BlockPos, Snapshot> before,
             Map<BlockPos, State> after) {
         public Plan {
-            require(
-                    before.size() <= MAX_TARGETS && before.keySet().containsAll(after.keySet()),
-                    "Invalid batch targets");
+            require(before.keySet().containsAll(after.keySet()), "Invalid batch targets");
             before = freeze(before);
             after = freeze(after);
         }
@@ -121,8 +119,7 @@ public final class BatchEdits {
                 "Creative server thread required");
         if (!l.isInWorldBounds(p) || !l.hasChunkAt(p) || !l.getWorldBorder().isWithinBounds(p))
             throw new Problem("edit.bounds");
-        if (player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) >= 144
-                || !l.mayInteract(player, p)) throw new Problem("edit.access");
+        if (!l.mayInteract(player, p)) throw new Problem("edit.access");
         var block = l.getBlockState(p);
         if (!block.is(Blocks.AIR) && !Materials.allowed(block.getBlock()))
             throw new Problem("edit.material", p.toShortString());
@@ -199,6 +196,37 @@ public final class BatchEdits {
     }
 
     public static void validate(ServerPlayer player, Plan plan) {
+        if (plan.before.size() > MAX_TARGETS) {
+            for (var part : parts(plan)) validatePart(player, part);
+        } else validatePart(player, plan);
+        groups(player.serverLevel(), plan);
+    }
+
+    static List<Plan> parts(Plan plan) {
+        var chunks = new TreeMap<Long, List<BlockPos>>();
+        for (var p : plan.before.keySet())
+            chunks.computeIfAbsent(
+                            net.minecraft.core.SectionPos.asLong(
+                                    p.getX() >> 4, p.getY() >> 4, p.getZ() >> 4),
+                            k -> new ArrayList<>())
+                    .add(p);
+        var result = new ArrayList<Plan>();
+        for (var list : chunks.values()) {
+            list.sort(BlockPos::compareTo);
+            for (int i = 0; i < list.size(); i += MAX_TARGETS) {
+                var before = new LinkedHashMap<BlockPos, Snapshot>();
+                var after = new LinkedHashMap<BlockPos, State>();
+                for (var p : list.subList(i, Math.min(list.size(), i + MAX_TARGETS))) {
+                    before.put(p, plan.before.get(p));
+                    if (plan.after.containsKey(p)) after.put(p, plan.after.get(p));
+                }
+                result.add(new Plan(plan.dimension, plan.actor, before, after));
+            }
+        }
+        return result;
+    }
+
+    static void validatePart(ServerPlayer player, Plan plan) {
         ServerLevel l = player.serverLevel();
         require(
                 l.getServer().isSameThread()
@@ -237,7 +265,6 @@ public final class BatchEdits {
             cost += bytes(old.design) + bytes(target.design);
             if (cost > 8 << 20) throw new Problem("edit.limit");
         }
-        groups(l, plan);
     }
 
     // Preflight the entire read set, including unchanged cells, before any world mutation.
@@ -248,7 +275,9 @@ public final class BatchEdits {
         Map<BlockPos, State> restore = new LinkedHashMap<>();
         plan.after.keySet().forEach(p -> restore.put(p, plan.before.get(p).state));
         try {
-            publish(level, plan.after);
+            if (plan.after.size() > MAX_TARGETS) {
+                for (var part : parts(plan)) if (!part.after.isEmpty()) publish(level, part.after);
+            } else publish(level, plan.after);
             var expected = new LinkedHashMap<BlockPos, Snapshot>();
             plan.before.forEach(
                     (p, s) -> {
@@ -274,6 +303,61 @@ public final class BatchEdits {
         }
     }
 
+    /**
+     * Large interactive commits share the very same history and listener as synchronous callers.
+     */
+    public UUID submit(
+            ServerPlayer player,
+            Plan plan,
+            UUID group,
+            java.util.function.Consumer<EditTasks.Progress> callback) {
+        EditHistory.checkWrite(player, owner);
+        return EditTasks.start(
+                player,
+                preserveUnchangedSurfaces(plan),
+                group,
+                entry -> remember(player, entry),
+                callback);
+    }
+
+    public UUID submitReplay(
+            ServerPlayer player,
+            boolean redo,
+            UUID expected,
+            java.util.function.Consumer<EditTasks.Progress> callback) {
+        EditHistory.checkWrite(player, owner);
+        var source = redo ? future : history;
+        var destination = redo ? history : future;
+        var last = source.peek();
+        if (last == null || !last.id().equals(expected))
+            throw new IllegalArgumentException("History entry changed");
+        return EditTasks.start(
+                player,
+                last.reverse(),
+                last.group(),
+                entry -> {
+                    var restored =
+                            new Transaction(
+                                    last.id(),
+                                    entry.before(),
+                                    entry.after(),
+                                    entry.changed(),
+                                    entry.group());
+                    source.pop();
+                    relink(source, last.before(), restored.after());
+                    destination.push(restored);
+                    EditHistory.publish(player, this, redo ? Action.REDO : Action.UNDO, restored);
+                },
+                callback);
+    }
+
+    private void remember(ServerPlayer player, Transaction entry) {
+        history.push(entry);
+        if (history.size() > capacity) history.removeLast();
+        future.clear();
+        EditHistory.publish(player, this, Action.COMMIT, entry);
+    }
+
     public int commit(ServerPlayer player, Plan plan) {
         return commitTracked(player, plan, null).count();
     }
@@ -282,10 +366,7 @@ public final class BatchEdits {
         EditHistory.checkWrite(player, owner);
         plan = preserveUnchangedSurfaces(plan);
         var entry = apply(player, plan, group, UUID.randomUUID());
-        history.push(entry);
-        if (history.size() > capacity) history.removeLast();
-        future.clear();
-        EditHistory.publish(player, this, Action.COMMIT, entry);
+        remember(player, entry);
         return entry.result();
     }
 
@@ -393,7 +474,7 @@ public final class BatchEdits {
         return count;
     }
 
-    private static void publish(ServerLevel level, Map<BlockPos, State> next) {
+    static void publish(ServerLevel level, Map<BlockPos, State> next) {
         var cells = Cells.of(level);
         var changes = new LinkedHashMap<BlockPos, Cells.Cell>();
         next.forEach(

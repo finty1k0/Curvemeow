@@ -12,11 +12,11 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Server-side access to the editor's histories and notifications from all batch sessions.
- * An integration can listen for successful changes and remember the session and transaction id.
- * Use {@link BatchEdits#undoTracked(ServerPlayer, UUID)} or
- * {@link BatchEdits#redoTracked(ServerPlayer, UUID)} to replay only the expected entry.
- * Keep histories scoped to the running player session. Draft changes never enter these stacks.
+ * Server-side access to the editor's histories and notifications from all batch sessions. An
+ * integration can listen for successful changes and remember the session and transaction id. Use
+ * {@link BatchEdits#undoTracked(ServerPlayer, UUID)} or {@link BatchEdits#redoTracked(ServerPlayer,
+ * UUID)} to replay only the expected entry. Keep histories scoped to the running player session.
+ * Draft changes never enter these stacks.
  */
 public final class EditHistory {
     private EditHistory() {}
@@ -28,9 +28,9 @@ public final class EditHistory {
     }
 
     /**
-     * One successful transition, in the direction actually applied. The id survives undo and
-     * redo. Both snapshots include unchanged dependencies. Only changed positions were written.
-     * The optional group id identifies the binding requested by the caller.
+     * One successful transition, in the direction actually applied. The id survives undo and redo.
+     * Both snapshots include unchanged dependencies. Only changed positions were written. The
+     * optional group id identifies the binding requested by the caller.
      */
     public record Transaction(
             UUID id, EditSnapshot before, EditSnapshot after, Set<BlockPos> changed, UUID group) {
@@ -106,8 +106,8 @@ public final class EditHistory {
     }
 
     /**
-     * Observe completed transactions on the server thread. The stacks are already updated.
-     * Schedule any further edits after the callback. Close the subscription to unregister.
+     * Observe completed transactions on the server thread. The stacks are already updated. Schedule
+     * any further edits after the callback. Close the subscription to unregister.
      */
     public static Subscription listen(Listener listener) {
         Objects.requireNonNull(listener);
@@ -125,11 +125,14 @@ public final class EditHistory {
         checkThread(player);
         if (owner != null && !owner.equals(player.getUUID()))
             throw new IllegalArgumentException("History belongs to another player");
+        if (EditTasks.busy(player))
+            throw new IllegalStateException("An edit is already in progress");
         if (notifying.get() != null)
             throw new IllegalStateException("Cannot edit during a history notification");
     }
 
-    static void publish(ServerPlayer player, BatchEdits session, Action action, Transaction change) {
+    static void publish(
+            ServerPlayer player, BatchEdits session, Action action, Transaction change) {
         if (listeners.isEmpty()) return;
         notifying.set(true);
         try {

@@ -37,6 +37,7 @@ public final class Wire {
     public record Update(CellVersion target, String text) {}
 
     public enum Status {
+        PROGRESS,
         OK,
         REJECTED,
         CONFLICT
@@ -60,9 +61,9 @@ public final class Wire {
     private static final SimpleChannel BUS =
             NetworkRegistry.newSimpleChannel(
                     ResourceLocation.fromNamespaceAndPath("curvemeow", "edit"),
-                    () -> "5",
-                    "5"::equals,
-                    "5"::equals);
+                    () -> "6",
+                    "6"::equals,
+                    "6"::equals);
     private static final Map<Object, Assembly> transfers = new WeakHashMap<>();
 
     private record Up(byte[] data) {}
@@ -111,7 +112,35 @@ public final class Wire {
     }
 
     public static void send(ServerPlayer p, Reply reply) {
-        encode(p, null, reply);
+        if (reply.updates.size() <= 1) {
+            encode(p, null, reply);
+            return;
+        }
+        int start = 0, bytes = 0;
+        for (int i = 0; i < reply.updates.size(); i++) {
+            int size = reply.updates.get(i).text().length() * 3 + 512;
+            if (i > start && (bytes + size > 8 << 20 || i - start == 256)) {
+                page(p, reply, start, i);
+                start = i;
+                bytes = 0;
+            }
+            bytes += size;
+        }
+        page(p, reply, start, reply.updates.size());
+    }
+
+    private static void page(ServerPlayer p, Reply reply, int start, int end) {
+        encode(
+                p,
+                null,
+                new Reply(
+                        reply.id,
+                        reply.dimension,
+                        reply.message,
+                        reply.status,
+                        start == 0 ? reply.snapshot : null,
+                        reply.epoch,
+                        reply.updates.subList(start, end)));
     }
 
     private static void string(DataOutputStream out, String s) throws IOException {

@@ -56,44 +56,14 @@ final class VolumeEdits {
                             .findFirst()
                             .orElseThrow(() -> new Problem("history.seed"));
             var split = BodyPartition.indexed(choice.result());
-            var result = split.cells();
-            var sources = new IdentityHashMap<Face, Surface>();
-            var region = BodyPartition.split(choice.region());
-            var after = new LinkedHashMap<BlockPos, BatchEdits.State>();
-            for (V offset : region.keySet()) {
-                BlockPos p = selection.min().offset(WorldQueries.pos(offset));
-                if (!before.containsKey(p)) throw new Problem("edit.outside_volume");
-                var old = before.get(p).state();
-                Mesh mesh = result.get(offset);
-                if (!add && old.block().isAir() || add && mesh == null)
-                    throw new Problem("edit.changed");
-                BlockState block =
-                        mesh == null
-                                ? Blocks.AIR.defaultBlockState()
-                                : old.block().isAir() ? fill : old.block();
-                Design design =
-                        mesh == null || mesh == Mesh.CUBE
-                                ? Design.CUBE
-                                : new Design(new Form(mesh), List.of());
-                if (mesh != null) design = old.design().reshape(design.shape(), List.of());
-                Face face = split.sources().get(offset);
-                Surface.Binding link = null;
-                if (old.design().shape().mesh().equals(design.shape().mesh())) link = old.surface();
-                else if (face != null)
-                    link =
-                            sources.computeIfAbsent(
-                                            face,
-                                            f ->
-                                                    Surface.create(
-                                                            Coordinates.v(selection.min()),
-                                                            f,
-                                                            add
-                                                                    ? Surface.Kind.ADD
-                                                                    : Surface.Kind.CUT))
-                                    .bind(Coordinates.v(p), design);
-                var next = new BatchEdits.State(block, design, null, link);
-                if (!next.equals(old)) after.put(p, next);
-            }
+            var after =
+                    changes(
+                            selection,
+                            add,
+                            split,
+                            BodyPartition.split(choice.region()),
+                            before,
+                            fill);
             count =
                     batches.commit(
                             player,
@@ -108,5 +78,51 @@ final class VolumeEdits {
                 null,
                 0,
                 List.of());
+    }
+
+    static Map<BlockPos, BatchEdits.State> changes(
+            Selection selection,
+            boolean add,
+            BodyPartition.Parts split,
+            Map<V, Mesh> region,
+            Map<BlockPos, BatchEdits.Snapshot> before,
+            BlockState fill) {
+        var result = split.cells();
+        var sources = new IdentityHashMap<Face, Surface>();
+
+        var after = new LinkedHashMap<BlockPos, BatchEdits.State>();
+        for (V offset : region.keySet()) {
+            BlockPos p = selection.min().offset(WorldQueries.pos(offset));
+            if (!before.containsKey(p)) throw new Problem("edit.outside_volume");
+            var old = before.get(p).state();
+            Mesh mesh = result.get(offset);
+            if (!add && old.block().isAir() || add && mesh == null)
+                throw new Problem("edit.changed");
+            BlockState block =
+                    mesh == null
+                            ? Blocks.AIR.defaultBlockState()
+                            : old.block().isAir() ? fill : old.block();
+            Design design =
+                    mesh == null || mesh == Mesh.CUBE
+                            ? Design.CUBE
+                            : new Design(new Form(mesh), List.of());
+            if (mesh != null) design = old.design().reshape(design.shape(), List.of());
+            Face face = split.sources().get(offset);
+            Surface.Binding link = null;
+            if (old.design().shape().mesh().equals(design.shape().mesh())) link = old.surface();
+            else if (face != null)
+                link =
+                        sources.computeIfAbsent(
+                                        face,
+                                        f ->
+                                                Surface.create(
+                                                        Coordinates.v(selection.min()),
+                                                        f,
+                                                        add ? Surface.Kind.ADD : Surface.Kind.CUT))
+                                .bind(Coordinates.v(p), design);
+            var next = new BatchEdits.State(block, design, null, link);
+            if (!next.equals(old)) after.put(p, next);
+        }
+        return after;
     }
 }

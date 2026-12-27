@@ -24,7 +24,7 @@ public final class Edits {
     }
 
     public static void handle(ServerPlayer player, Request r) {
-        Wire.send(player, evaluate(player, r));
+        if (!VolumeJobs.accept(player, r)) Wire.send(player, evaluate(player, r));
     }
 
     static Reply evaluate(ServerPlayer player, Request r) {

@@ -9,18 +9,18 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.*;
 
 /**
- * An immutable read set for one player and dimension, including plain group members.
- * Capture it on the server thread before an external edit. Chunk reloads expire the snapshot.
+ * An immutable read set for one player and dimension, including plain group members. Capture it on
+ * the server thread before an external edit. Chunk reloads expire the snapshot.
  */
 public final class EditSnapshot {
     private final String dimension;
     private final UUID actor;
-    private final Map<BlockPos, Snapshot> cells;
+    private final HistoryCache cache;
 
     EditSnapshot(String dimension, UUID actor, Map<BlockPos, Snapshot> cells) {
         this.dimension = dimension;
         this.actor = actor;
-        this.cells = Map.copyOf(cells);
+        this.cache = new HistoryCache(cells);
     }
 
     public String dimension() {
@@ -32,7 +32,7 @@ public final class EditSnapshot {
     }
 
     public Map<BlockPos, Snapshot> cells() {
-        return cells;
+        return cache.get();
     }
 
     /** Uses the same access, material, size and complete-group checks as a batch edit. */
@@ -40,8 +40,6 @@ public final class EditSnapshot {
         var cells = new LinkedHashMap<BlockPos, Snapshot>();
         for (var pos : positions) {
             cells.computeIfAbsent(pos.immutable(), p -> BatchEdits.read(player, p));
-            if (cells.size() > BatchEdits.MAX_TARGETS)
-                throw new IllegalArgumentException("Too many snapshot targets");
         }
         if (cells.isEmpty()) throw new IllegalArgumentException("Empty snapshot");
         var level = player.serverLevel();
@@ -56,16 +54,17 @@ public final class EditSnapshot {
      * commit, even when only a subset needs writing. An empty change set needs no commit.
      */
     public Plan restore(EditSnapshot saved) {
+        var cells = cells();
+        var previous = saved.cells();
         if (!actor.equals(saved.actor)
                 || !dimension.equals(saved.dimension)
-                || !cells.keySet().equals(saved.cells.keySet()))
+                || !cells.keySet().equals(previous.keySet()))
             throw new IllegalArgumentException("Different snapshot scope");
         var changes = new LinkedHashMap<BlockPos, State>();
         cells.forEach(
                 (p, current) -> {
-                    var target = saved.cells.get(p);
-                    if (current.stamp().epoch() != target.stamp().epoch())
-                        throw new Conflict(p);
+                    var target = previous.get(p);
+                    if (current.stamp().epoch() != target.stamp().epoch()) throw new Conflict(p);
                     if (!current.state().equals(target.state())) changes.put(p, target.state());
                 });
         return new Plan(dimension, actor, cells, changes);

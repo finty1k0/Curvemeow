@@ -48,7 +48,7 @@ public final class ClientSync {
             long key = ChunkPos.asLong(t.pos());
             if (r.snapshot() == null
                     && (cells.epoch(key) != t.epoch() || cells.revision(t.pos()) >= t.revision()))
-                return;
+                continue;
             prepared.put(
                     t.pos(),
                     u.text().isEmpty()
@@ -66,7 +66,8 @@ public final class ClientSync {
         }
         for (var u : r.updates()) {
             var t = u.target();
-            cells.update(t.pos(), prepared.get(t.pos()), t.revision());
+            if (prepared.containsKey(t.pos()))
+                cells.update(t.pos(), prepared.get(t.pos()), t.revision());
         }
         for (BlockPos p : dirty) {
             mc.levelRenderer.setBlocksDirty(
@@ -79,6 +80,10 @@ public final class ClientSync {
             level.getLightEngine().checkBlock(p);
         }
         if (!r.id().equals(Wire.PUSH) && mc.player != null) {
+            if (r.status() == Wire.Status.PROGRESS) {
+                mc.player.displayClientMessage(r.message(), true);
+                return;
+            }
             Editor.INSTANCE.session.reply(r);
             mc.player.displayClientMessage(
                     Component.literal("Curvemeow · ").append(r.message()), true);
