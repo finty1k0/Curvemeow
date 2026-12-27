@@ -3,9 +3,8 @@ package io.finty.curvemeow.server;
 import static io.finty.curvemeow.forge.WorldQueries.dim;
 import static io.finty.curvemeow.server.BatchValidation.require;
 
-import io.finty.curvemeow.diagnostic.Problem;
-import io.finty.curvemeow.forge.*;
 import io.finty.curvemeow.forge.CellVersion;
+import io.finty.curvemeow.forge.Materials;
 import io.finty.curvemeow.server.EditHistory.Action;
 import io.finty.curvemeow.server.EditHistory.Transaction;
 import io.finty.curvemeow.templates.*;
@@ -17,8 +16,11 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
+import java.util.function.Consumer;
 
-/** One bounded undo/redo history per caller session. All access is on the server thread. */
+/**
+ * Server-thread entry point for validated batch writes and a caller's bounded undo/redo history.
+ */
 public final class BatchEdits {
     public static final int MAX_TARGETS = 256;
 
@@ -94,9 +96,7 @@ public final class BatchEdits {
         }
     }
 
-    private final LinkedList<Transaction> history = new LinkedList<>();
-    private final LinkedList<Transaction> future = new LinkedList<>();
-    private final int capacity;
+    private final BatchHistory history;
     private final UUID owner;
 
     public BatchEdits() {
@@ -108,8 +108,7 @@ public final class BatchEdits {
     }
 
     BatchEdits(int capacity, UUID owner) {
-        require(capacity > 0, "History capacity must be positive");
-        this.capacity = capacity;
+        history = new BatchHistory(capacity);
         this.owner = owner;
     }
 
@@ -147,10 +146,7 @@ public final class BatchEdits {
      * Large interactive commits share the very same history and listener as synchronous callers.
      */
     public UUID submit(
-            ServerPlayer player,
-            Plan plan,
-            UUID group,
-            java.util.function.Consumer<EditTasks.Progress> callback) {
+            ServerPlayer player, Plan plan, UUID group, Consumer<EditTasks.Progress> callback) {
         EditHistory.checkWrite(player, owner);
         return EditTasks.start(
                 player,
@@ -164,37 +160,20 @@ public final class BatchEdits {
             ServerPlayer player,
             boolean redo,
             UUID expected,
-            java.util.function.Consumer<EditTasks.Progress> callback) {
+            Consumer<EditTasks.Progress> callback) {
         EditHistory.checkWrite(player, owner);
-        var source = redo ? future : history;
-        var destination = redo ? history : future;
-        var last = source.peek();
-        if (last == null || !last.id().equals(expected))
-            throw new IllegalArgumentException("History entry changed");
+        var action = redo ? Action.REDO : Action.UNDO;
+        var last = history.forTask(action, expected);
         return EditTasks.start(
                 player,
                 last.reverse(),
                 last.group(),
-                entry -> {
-                    var restored =
-                            new Transaction(
-                                    last.id(),
-                                    entry.before(),
-                                    entry.after(),
-                                    entry.changed(),
-                                    entry.group());
-                    source.pop();
-                    relink(source, last.before(), restored.after());
-                    destination.push(restored);
-                    EditHistory.publish(player, this, redo ? Action.REDO : Action.UNDO, restored);
-                },
+                entry -> finishReplay(player, action, last, entry),
                 callback);
     }
 
     private void remember(ServerPlayer player, Transaction entry) {
-        history.push(entry);
-        if (history.size() > capacity) history.removeLast();
-        future.clear();
+        history.remember(entry);
         EditHistory.publish(player, this, Action.COMMIT, entry);
     }
 
@@ -212,17 +191,16 @@ public final class BatchEdits {
 
     /** Most recent applied transaction. Inspect its id before requesting a specific undo. */
     public Optional<Transaction> peekUndo() {
-        return Optional.ofNullable(history.peek());
+        return history.peek(Action.UNDO);
     }
 
     /** Most recent undo, in its applied direction. Redo reverses this transition. */
     public Optional<Transaction> peekRedo() {
-        return Optional.ofNullable(future.peek());
+        return history.peek(Action.REDO);
     }
 
     int undoSelection(ServerPlayer player, Set<BlockPos> positions) {
-        if (history.isEmpty() || !history.peek().after().cells().keySet().equals(positions))
-            throw new Problem("edit.volume_undo");
+        history.checkSelection(positions);
         return undo(player);
     }
 
@@ -253,18 +231,16 @@ public final class BatchEdits {
 
     private Result replay(ServerPlayer player, Action action, UUID expectedId) {
         EditHistory.checkWrite(player, owner);
-        var source = action == Action.UNDO ? history : future;
-        var destination = action == Action.UNDO ? future : history;
-        var last = source.peek();
-        if (last == null || !last.after().dimension().equals(dim(player.serverLevel())))
-            throw new Problem(action == Action.UNDO ? "edit.undo" : "edit.redo");
-        require(expectedId == null || expectedId.equals(last.id()), "History entry changed");
-        var restored = BatchExecutor.apply(player, last.reverse(), last.group(), last.id());
-        source.pop();
-        relink(source, last.before(), restored.after());
-        destination.push(restored);
+        var last = history.forReplay(action, dim(player.serverLevel()), expectedId);
+        var applied = BatchExecutor.apply(player, last.reverse(), last.group(), last.id());
+        return finishReplay(player, action, last, applied).result();
+    }
+
+    private Transaction finishReplay(
+            ServerPlayer player, Action action, Transaction last, Transaction applied) {
+        var restored = history.replayed(action, last, applied);
         EditHistory.publish(player, this, action, restored);
-        return restored.result();
+        return restored;
     }
 
     /**
@@ -279,7 +255,7 @@ public final class BatchEdits {
         var current = EditSnapshot.capture(player, saved.cells().keySet());
         var differences = current.restore(saved).after();
         if (!differences.isEmpty()) throw new Conflict(differences.keySet().iterator().next());
-        return relink(history, saved, current) + relink(future, saved, current);
+        return history.rebase(saved, current);
     }
 
     /**
@@ -293,39 +269,7 @@ public final class BatchEdits {
             Map<BlockPos, Snapshot> original,
             Map<BlockPos, Snapshot> restored) {
         EditHistory.checkWrite(player, owner);
-        require(
-                dimension.equals(dim(player.serverLevel()))
-                        && original.keySet().equals(restored.keySet()),
-                "Different snapshot scope");
-        original.forEach(
-                (pos, first) -> {
-                    var last = restored.get(pos);
-                    if (!pos.equals(first.stamp.pos())
-                            || !pos.equals(last.stamp.pos())
-                            || first.stamp.epoch() == 0
-                            || last.stamp.epoch() == 0
-                            || !first.state.block.equals(last.state.block)
-                            || !Objects.equals(first.state.group, last.state.group)
-                            || !Objects.equals(first.state.surface, last.state.surface)
-                            || !first.state.design.sameContent(last.state.design))
-                        throw new Conflict(pos);
-                });
-        var before = new EditSnapshot(dimension, player.getUUID(), original);
-        var after = new EditSnapshot(dimension, player.getUUID(), restored);
-        return relink(history, before, after) + relink(future, before, after);
-    }
-
-    private static int relink(
-            List<Transaction> stack, EditSnapshot previous, EditSnapshot current) {
-        int count = 0;
-        for (var it = stack.listIterator(); it.hasNext(); ) {
-            var entry = it.next();
-            var updated = entry.relink(previous, current);
-            if (entry != updated) {
-                it.set(updated);
-                count++;
-            }
-        }
-        return count;
+        require(dimension.equals(dim(player.serverLevel())), "Different snapshot scope");
+        return history.rebaseRestored(player.getUUID(), dimension, original, restored);
     }
 }

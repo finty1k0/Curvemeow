@@ -30,6 +30,13 @@ tasks.register('architectureCheck') {
             def b = to.contains('.') ? to.tokenize('.')[0] : 'root'
             def game = target.startsWith('net.minecraft') || target.startsWith('com.mojang.')
             def edge = from + ' -> ' + to
+            // History operates on verified snapshots. Validation and execution cannot move stacks.
+            if (from == 'server.BatchHistory' && (target.startsWith('net.minecraft.server.') ||
+                    to in ['server.BatchExecutor', 'server.BatchValidation', 'server.EditTasks',
+                           'server.WorldSync', 'forge.WorldStorage', 'forge.Cells'])) problems << edge
+            if (from in ['server.BatchExecutor', 'server.BatchValidation'] &&
+                    to in ['server.BatchHistory', 'server.EditTasks']) problems << edge
+            if (from == 'server.BatchValidation' && to in ['server.BatchExecutor', 'server.WorldSync']) problems << edge
             if (from == 'client.EditSession' && to == 'client.Tool') problems << edge
             if (a in pure && (game || (local && !(b in pure)))) problems << edge
             if (!(a in order) || (local && (!(b in order) || order.indexOf(a) < order.indexOf(b)))) problems << edge
