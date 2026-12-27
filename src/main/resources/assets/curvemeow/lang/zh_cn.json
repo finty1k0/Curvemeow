@@ -282,5 +282,8 @@
   "curvemeow.hud.single_corner": "再点同一方块选单格    Esc 取消",
   "curvemeow.tool.live_add": "准星选区 · 右键预览 · Shift + 右键切换区域",
   "curvemeow.tool.manual_add": "手动选区 · 右键预览 · 移开准星恢复自动",
-  "curvemeow.tool.aim_add": "瞄准已围合的补扩区域，右键预览"
+  "curvemeow.tool.aim_add": "瞄准已围合的补扩区域，右键预览",
+  "curvemeow.path.short": "请至少选择两个折线节点",
+  "curvemeow.path.invalid": "折线选区参数无效",
+  "curvemeow.path.duplicate": "相邻折线节点不能重合"
 }

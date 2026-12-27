@@ -282,5 +282,8 @@
   "curvemeow.hud.single_corner": "Click the same block for one block   Esc to cancel",
   "curvemeow.tool.live_add": "Aim to select · Right-click to preview · Shift + right-click to cycle",
   "curvemeow.tool.manual_add": "Manual region · Right-click to preview · Aim away to reset",
-  "curvemeow.tool.aim_add": "Aim at an enclosed fill region and right-click to preview"
+  "curvemeow.tool.aim_add": "Aim at an enclosed fill region and right-click to preview",
+  "curvemeow.path.short": "Pick at least two path nodes",
+  "curvemeow.path.invalid": "Invalid path profile",
+  "curvemeow.path.duplicate": "Consecutive path nodes must differ"
 }
