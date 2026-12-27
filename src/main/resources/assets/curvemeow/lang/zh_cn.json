@@ -146,6 +146,8 @@
   "curvemeow.mpd.mismatch": "面与节点冲突 %s",
   "curvemeow.mpd.unsupported": "不支持的几何指令 %s",
   "curvemeow.mpd.limit": "三角形过多",
+  "curvemeow.edit.remote_disabled": "此选区需要加载远处区块，请检查服务端配置 selection.remoteAccess。",
+  "curvemeow.edit.load_timeout": "加载区块 %s 超时。",
   "curvemeow.edit.bounds": "区块未加载或越界",
   "curvemeow.edit.material": "无法编辑 %s 处的方块",
   "curvemeow.edit.access": "没有该位置的编辑权限",
