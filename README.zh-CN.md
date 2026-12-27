@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 [English](README.md) · 简体中文
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.1 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.2 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
 
 Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支持单个方块和跨方块的整体切补。
 
@@ -23,6 +23,12 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 | 体素编辑 | 木板纹理和纯色贴纸 |
 | --- | --- |
 | ![方块内选中的一个小格](images/voxel-locked.png) | ![石头正面的木板纹理和黄色标线](images/decal-painted.png) |
+
+## 曲面渲染
+
+0.6.2 使用通信协议 8，客户端和服务端都要更新。存档仍以每格的实际形状为准。客户端在后台解析二进制几何和碰撞体，按帧依次应用。曲面共用控制网格，16³ 区段独立构建。只在同一区段内去除完整重合的内部面，按方块采样光照和纹理。加载中、独立编辑和无有效索引的方块可用原模型渲染。
+
+附加模组可通过 `ClientGeometry.section` 查询不可变区段，通过 `SectionGeometry.build` 从本地快照构建，使用 `CarvedModel.faces` 获取当前材质的面片。资源重载后请重新获取材质。
 
 ## 大型选区
 

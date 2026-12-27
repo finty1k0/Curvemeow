@@ -17,6 +17,40 @@ import java.util.concurrent.*;
 public final class ClientGeometry {
     private ClientGeometry() {}
 
+    /**
+     * Client-thread notifications. A reset replaces a complete column, even when empty. A ready
+     * section belongs to the live world. A consumer may keep its immutable geometry after unload,
+     * but must not write it back into Cells.
+     */
+    public interface Listener {
+        void changed(ClientLevel level, long column, Set<Long> sections, boolean reset);
+
+        void ready(ClientLevel level, SectionGeometry geometry);
+    }
+
+    private static final List<Listener> listeners = new CopyOnWriteArrayList<>();
+
+    public static AutoCloseable listen(Listener listener) {
+        listeners.add(Objects.requireNonNull(listener));
+        return () -> listeners.remove(listener);
+    }
+
+    static void notifyChanges(ClientLevel level, Map<Long, Set<Long>> changed, Long reset) {
+        if (listeners.isEmpty()) return;
+        if (reset != null) changed.computeIfAbsent(reset, k -> new HashSet<>());
+        changed.forEach(
+                (column, keys) -> {
+                    var touched = Set.copyOf(keys);
+                    for (var listener : listeners)
+                        try {
+                            listener.changed(level, column, touched, column.equals(reset));
+                        } catch (RuntimeException | LinkageError e) {
+                            com.mojang.logging.LogUtils.getLogger()
+                                    .warn("Column listener failed", e);
+                        }
+                });
+    }
+
     private static final ExecutorService worker =
             Executors.newSingleThreadExecutor(
                     r -> {
@@ -110,6 +144,12 @@ public final class ClientGeometry {
     }
 
     private static void ready(ClientLevel level, SectionGeometry geometry) {
+        for (var listener : listeners)
+            try {
+                listener.ready(level, geometry);
+            } catch (RuntimeException | LinkageError e) {
+                com.mojang.logging.LogUtils.getLogger().warn("Section listener failed", e);
+            }
         if (geometry.patches().isEmpty()) return;
         var p = SectionPos.of(geometry.key()).origin();
         net.minecraft.client.Minecraft.getInstance()

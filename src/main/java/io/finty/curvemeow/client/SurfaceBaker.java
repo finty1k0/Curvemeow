@@ -3,6 +3,7 @@ package io.finty.curvemeow.client;
 import io.finty.curvemeow.decoration.*;
 import io.finty.curvemeow.forge.Materials;
 import io.finty.curvemeow.geometry.*;
+import io.finty.curvemeow.render.SectionMesh;
 import io.finty.curvemeow.templates.Design;
 
 import net.minecraft.client.Minecraft;
@@ -82,6 +83,23 @@ final class SurfaceBaker {
         return List.copyOf(list);
     }
 
+    List<BakedQuad> build(SectionMesh.Span span) {
+        V offset = span.offset();
+        var tris = span.triangles();
+        for (int i = 0; i < tris.size(); i++) {
+            var face = tris.get(i);
+            var color =
+                    face.paint() == null ? base : palette.computeIfAbsent(face.paint(), this::ink);
+            var t =
+                    new Tri(
+                            face.a().position().minus(offset),
+                            face.b().position().minus(offset),
+                            face.c().position().minus(offset));
+            emit(t, t, false, color, i + 1 == tris.size(), face);
+        }
+        return List.copyOf(list);
+    }
+
     private V smooth(V p, V n) {
         V sum = V.ZERO;
         for (V other : adjacent.get(p)) if (n.dot(other) > .94) sum = sum.plus(other);
@@ -102,6 +120,11 @@ final class SurfaceBaker {
     }
 
     private void emit(Tri source, Tri t, boolean back, Ink ink, boolean last) {
+        emit(source, t, back, ink, last, null);
+    }
+
+    private void emit(
+            Tri source, Tri t, boolean back, Ink ink, boolean last, SectionMesh.Triangle prepared) {
         int sign = back ? -1 : 1, rgb = ink.rgb();
         var builder = new QuadBakingVertexConsumer(q -> list.add(new SurfaceQuad(q, last)));
         V n = source.normal().mul(sign);
@@ -128,7 +151,12 @@ final class SurfaceBaker {
                         case DOWN -> 1 - p.z();
                         default -> 1 - p.y();
                     };
-            V smooth = normal(source, p).mul(sign);
+            V smooth =
+                    prepared == null
+                            ? normal(source, p).mul(sign)
+                            : p == t.a()
+                                    ? prepared.a().normal()
+                                    : p == t.b() ? prepared.b().normal() : prepared.c().normal();
             builder.vertex(p.x(), p.y(), p.z())
                     .color(rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255)
                     .uv(sprite.getU(16 * u), sprite.getV(16 * v))

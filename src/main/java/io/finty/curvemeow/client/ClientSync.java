@@ -2,8 +2,6 @@ package io.finty.curvemeow.client;
 
 import io.finty.curvemeow.collision.Hull;
 import io.finty.curvemeow.forge.*;
-import io.finty.curvemeow.forge.Cells;
-import io.finty.curvemeow.forge.WorldQueries;
 import io.finty.curvemeow.sync.*;
 import io.finty.curvemeow.templates.*;
 
@@ -57,6 +55,7 @@ public final class ClientSync {
         final long order = ++sequence;
         byte[] bytes;
         CompletableFuture<Decoded> ready;
+        final Map<Long, Set<Long>> touched = new HashMap<>();
         int cursor;
         boolean started;
 
@@ -250,6 +249,7 @@ public final class ClientSync {
         }
         for (long section : sections) {
             var p = net.minecraft.core.SectionPos.of(section).origin();
+            page.touched.computeIfAbsent(ChunkPos.asLong(p), k -> new HashSet<>()).add(section);
             mc.levelRenderer.setBlocksDirty(
                     p.getX() - 1,
                     p.getY() - 1,
@@ -259,6 +259,12 @@ public final class ClientSync {
                     p.getZ() + 16);
         }
         if (page.cursor < r.updates().size()) return false;
+        page.touched.keySet().removeIf(k -> unloaded.getOrDefault(k, 0L) >= page.order);
+        var reset =
+                r.snapshot() != null && unloaded.getOrDefault(r.snapshot(), 0L) < page.order
+                        ? r.snapshot()
+                        : null;
+        ClientGeometry.notifyChanges(level, page.touched, reset);
         receive(r);
         return true;
     }

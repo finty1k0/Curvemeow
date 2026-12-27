@@ -29,6 +29,7 @@ final class SurfaceBasis {
     }
 
     private final List<Sample> triangles;
+    private final Node tree;
 
     private SurfaceBasis(Face face) {
         var tris = face.tessellate(face.divisions());
@@ -48,6 +49,73 @@ final class SurfaceBasis {
                                                 normals.get(t.b()),
                                                 normals.get(t.c())))
                         .toList();
+        tree = new Node(new ArrayList<>(triangles));
+    }
+
+    // Bound both section clipping and vertex lookups on densely tessellated control nets.
+    private static final class Node {
+        private final V lo, hi;
+        private final List<Sample> leaves;
+        private final Node left, right;
+
+        Node(List<Sample> samples) {
+            var min = samples.get(0).t.a();
+            var max = min;
+            for (var s : samples)
+                for (var p : s.t.points()) {
+                    min = min.min(p);
+                    max = max.max(p);
+                }
+            var epsilon = V.ONE.mul(4.0 / V.S);
+            lo = min.minus(epsilon);
+            hi = max.plus(epsilon);
+            if (samples.size() <= 8) {
+                leaves = List.copyOf(samples);
+                left = right = null;
+            } else {
+                var size = hi.minus(lo);
+                int axis =
+                        size.x() >= size.y() && size.x() >= size.z()
+                                ? 0
+                                : size.y() >= size.z() ? 1 : 2;
+                samples.sort(Comparator.comparingDouble(s -> s.t.center().get(axis)));
+                int mid = samples.size() / 2;
+                leaves = null;
+                left = new Node(samples.subList(0, mid));
+                right = new Node(samples.subList(mid, samples.size()));
+            }
+        }
+
+        private boolean intersects(V a, V b) {
+            return lo.x() <= b.x()
+                    && lo.y() <= b.y()
+                    && lo.z() <= b.z()
+                    && hi.x() >= a.x()
+                    && hi.y() >= a.y()
+                    && hi.z() >= a.z();
+        }
+
+        void collect(V a, V b, List<Sample> out) {
+            if (!intersects(a, b)) return;
+            if (leaves != null) out.addAll(leaves);
+            else {
+                left.collect(a, b, out);
+                right.collect(a, b, out);
+            }
+        }
+
+        V normal(V p, V n) {
+            if (!intersects(p, p)) return null;
+            if (leaves != null) {
+                for (var sample : leaves) {
+                    var result = sample.normal(p, n);
+                    if (result != null) return result;
+                }
+                return null;
+            }
+            var result = left.normal(p, n);
+            return result != null ? result : right.normal(p, n);
+        }
     }
 
     private record Sample(Tri t, V a, V b, V c) {
@@ -69,20 +137,17 @@ final class SurfaceBasis {
      * A section may contain only a small piece of a face and may have missing members. Source
      * polygons are guides, never used to fill an unobserved hole.
      */
-    record Window(V offset, List<Sample> samples) {
+    record Window(V offset, Node local) {
         V normal(V sectionPoint, V localNormal) {
-            V point = sectionPoint.plus(offset);
-            for (var sample : samples) {
-                var result = sample.normal(point, localNormal);
-                if (result != null) return result;
-            }
-            return null;
+            return local == null ? null : local.normal(sectionPoint.plus(offset), localNormal);
         }
     }
 
     Window clip(V offset) {
+        var candidates = new ArrayList<Sample>();
+        tree.collect(offset, offset.plus(V.ONE.mul(16)), candidates);
         var hits = new ArrayList<Sample>();
-        for (var s : triangles) {
+        for (var s : candidates) {
             var poly = s.t.points();
             for (int axis = 0; axis < 3 && !poly.isEmpty(); axis++) {
                 poly = cut(poly, axis, offset.get(axis), true);
@@ -90,7 +155,9 @@ final class SurfaceBasis {
             }
             if (!poly.isEmpty()) hits.add(s);
         }
-        return new Window(offset, List.copyOf(hits));
+        return new Window(
+                offset,
+                hits.isEmpty() ? null : hits.size() == triangles.size() ? tree : new Node(hits));
     }
 
     private static List<V> cut(List<V> loop, int axis, double bound, boolean lower) {

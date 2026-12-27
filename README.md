@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 English · [简体中文](README.zh-CN.md)
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.1 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.2 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
 
 Curvemeow is a Minecraft mod for cutting and filling individual blocks or an entire selection in Creative mode.
 
@@ -26,6 +26,12 @@ The decal and the base material share one surface, leaving the shape and collisi
 | Voxel editing | Wood texture and a solid-color decal |
 | --- | --- |
 | ![A single cell selected inside a block](images/voxel-locked.png) | ![An oak texture and a yellow stripe on the front face of a stone block](images/decal-painted.png) |
+
+## Surface rendering
+
+Update both sides to 0.6.2 for protocol 8. Saved cell geometries remain authoritative. The client decodes geometry and collision hulls in the background and applies updates in order across frames. Shared control nets feed independent 16³ render sections. Only matching interior walls in one section are discarded. Lighting and texture sampling stay local to each block. The original block model covers missing indices, independent edits and pending sections.
+
+Add-ons can query immutable sections through `ClientGeometry.section`, build a section from a local snapshot with `SectionGeometry.build` and obtain textured quads through `CarvedModel.faces`. Resolve materials again after resource reload.
 
 ## Large selections
 

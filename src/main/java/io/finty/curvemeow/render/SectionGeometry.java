@@ -58,6 +58,7 @@ public final class SectionGeometry {
     }
 
     private final long key, revision;
+    private final SectionMesh mesh;
     private final Map<BlockPos, Input> cells;
     private final Map<BlockPos, Patch> owners;
     private final List<Patch> patches;
@@ -111,6 +112,7 @@ public final class SectionGeometry {
                 });
         owners = Map.copyOf(byCell);
         patches = List.copyOf(views);
+        mesh = new SectionMesh(this);
     }
 
     public static long section(BlockPos p) {
@@ -119,6 +121,10 @@ public final class SectionGeometry {
 
     public static int index(BlockPos p) {
         return (p.getX() & 15) | ((p.getZ() & 15) << 4) | ((p.getY() & 15) << 8);
+    }
+
+    public SectionMesh mesh() {
+        return mesh;
     }
 
     public long key() {
