@@ -10,18 +10,16 @@ import net.minecraft.world.level.block.Blocks;
 
 import java.util.*;
 
-/** Inclusive, canonical corners. Both sides enumerate the same complete read set. */
+/**
+ * Inclusive, canonical corners. Large boxes enumerate only the sections requested by an operation.
+ */
 public record Selection(BlockPos min, BlockPos max) {
     public Selection {
         min = min.immutable();
         max = max.immutable();
         V extent = Coordinates.v(max).minus(Coordinates.v(min)).plus(V.ONE);
-        if (extent.x() < 1
-                || extent.y() < 1
-                || extent.z() < 1
-                || extent.len() > 20
-                || extent.x() * extent.y() * extent.z() > 128
-                || min.equals(max)) throw new Problem("edit.volume_size");
+        if (extent.x() < 1 || extent.y() < 1 || extent.z() < 1 || min.equals(max))
+            throw new Problem("edit.volume_size");
     }
 
     public static Selection between(BlockPos a, BlockPos b) {
@@ -42,7 +40,16 @@ public record Selection(BlockPos min, BlockPos max) {
                 && p.getZ() <= max.getZ();
     }
 
+    public SectionIndex sections() {
+        return new SectionIndex(min, max);
+    }
+
+    public boolean small() {
+        return sections().volume() <= 128 && size().len() <= 20;
+    }
+
     public List<BlockPos> positions() {
+        if (!small()) throw new Problem("edit.limit");
         return BlockPos.betweenClosedStream(min, max).map(BlockPos::immutable).toList();
     }
 

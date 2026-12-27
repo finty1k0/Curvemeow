@@ -15,6 +15,19 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = "curvemeow", value = Dist.CLIENT)
 public final class Tool {
+    private static volatile io.finty.curvemeow.forge.Selection active;
+    private static volatile String dimension;
+
+    public static io.finty.curvemeow.forge.Selection selection(String dim) {
+        return dim.equals(dimension) ? active : null;
+    }
+
+    static void select(io.finty.curvemeow.forge.Selection box, String dim) {
+        active = null;
+        dimension = dim;
+        active = box;
+    }
+
     private static final Editor editor = Editor.INSTANCE;
     private static final EditSession session = editor.session;
 

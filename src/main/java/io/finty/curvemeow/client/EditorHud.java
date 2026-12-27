@@ -62,7 +62,7 @@ final class EditorHud {
                             (int) size.x(),
                             (int) size.y(),
                             (int) size.z(),
-                            view.volume().versions().size()));
+                            (long) size.x() * (long) size.y() * (long) size.z()));
             if (stale) lines.add(tr("edit.volume_stale"));
         }
         if (view.paint() != null) {

@@ -121,12 +121,8 @@ final class ToolActions {
             editor.say(tr("tool.selected", first.toShortString()));
             return;
         }
-        var box = io.finty.curvemeow.forge.Selection.between(first, second);
-        for (var p : box.positions())
-            if (session.mc.player.distanceToSqr(p.getX() + .5, p.getY() + .5, p.getZ() + .5) >= 144)
-                throw new Problem("edit.access");
         var next = new VolumeDraft(first, second, session.mc.level);
-        next.load(session.mc.level);
+        var box = next.box;
         session.selectVolume(next);
         editor.say(tr("tool.volume", box.min().toShortString(), box.max().toShortString()));
     }

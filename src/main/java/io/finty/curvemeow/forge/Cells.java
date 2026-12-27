@@ -82,6 +82,19 @@ public final class Cells {
         return c != null && c.block == state.getBlock() ? c : null;
     }
 
+    private final Map<Long, Long> sectionRevisions = new ConcurrentHashMap<>();
+
+    public long sectionRevision(long key) {
+        return sectionRevisions.getOrDefault(key, 0L);
+    }
+
+    public void changed(BlockPos p) {
+        sectionRevisions.merge(
+                net.minecraft.core.SectionPos.asLong(p.getX() >> 4, p.getY() >> 4, p.getZ() >> 4),
+                1L,
+                Long::sum);
+    }
+
     private final Map<Long, Long> epochs = new HashMap<>();
     private final Map<BlockPos, Long> removed = new HashMap<>();
 
@@ -116,11 +129,20 @@ public final class Cells {
     }
 
     public void group(BlockPos p, Group g) {
+        if (!Objects.equals(group(p), g)) changed(p);
         if (g == null) groups.remove(p);
         else groups.put(p.immutable(), g);
     }
 
     public void unload(long key) {
+        sectionRevisions
+                .keySet()
+                .removeIf(
+                        s ->
+                                ChunkPos.asLong(
+                                                net.minecraft.core.SectionPos.x(s),
+                                                net.minecraft.core.SectionPos.z(s))
+                                        == key);
         groups.keySet().removeIf(p -> ChunkPos.asLong(p) == key);
         chunks.remove(key);
         epochs.remove(key);
@@ -128,6 +150,7 @@ public final class Cells {
     }
 
     public void update(BlockPos p, Cell cell, long rev) {
+        changed(p);
         put(p, cell);
         if (cell == null) removed.put(p.immutable(), rev);
         else removed.remove(p);

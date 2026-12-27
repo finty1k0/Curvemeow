@@ -19,9 +19,10 @@ abstract class ChunkMixin {
     @Inject(method = "setBlockState", at = @At("RETURN"))
     private void curvemeow$replace(
             BlockPos p, BlockState state, boolean moving, CallbackInfoReturnable<BlockState> ret) {
-        if (ret.getReturnValue() == null || ret.getReturnValue().getBlock() == state.getBlock())
-            return;
+        if (ret.getReturnValue() == null) return;
         var chunk = (LevelChunk) (Object) this;
+        Cells.of(chunk.getLevel()).changed(p);
+        if (ret.getReturnValue().getBlock() == state.getBlock()) return;
         if (!(chunk.getLevel() instanceof ServerLevel l) || !l.getServer().isSameThread()) return;
         if (WorldSync.staging(l, p)) return;
         var old = Cells.get(l, p);

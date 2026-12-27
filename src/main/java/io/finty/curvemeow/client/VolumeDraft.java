@@ -23,7 +23,7 @@ final class VolumeDraft {
         this.first = first.immutable();
         this.second = second.immutable();
         box = Selection.between(first, second);
-        versions = box.versions(level);
+        versions = box.small() ? box.versions(level) : List.of();
     }
 
     void load(Level level) {

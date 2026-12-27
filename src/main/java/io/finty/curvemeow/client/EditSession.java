@@ -105,6 +105,7 @@ final class EditSession {
         paint = null;
         draft.clear();
         selection = null;
+        Tool.select(null, null);
         draft.setExtent(V.ONE);
         firstCorner = null;
         cancelPreview();
@@ -186,12 +187,19 @@ final class EditSession {
         editingLevel = mc.level;
         draft.setGrid(ClientConfig.GRID_RESOLUTION.get());
         hover = pos;
-        selection = new Target(CellVersion.at(mc.level, pos), true, volume);
+        selection =
+                new Target(
+                        volume != null && !mc.level.hasChunkAt(pos)
+                                ? new CellVersion(pos, 0, 0, "minecraft:air")
+                                : CellVersion.at(mc.level, pos),
+                        true,
+                        volume);
     }
 
     void selectVolume(VolumeDraft next) {
         reset();
         select(next.box.min(), next);
         draft.setExtent(next.box.size());
+        Tool.select(next.box, WorldQueries.dim(mc.level));
     }
 }
