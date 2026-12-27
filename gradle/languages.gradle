@@ -1,0 +1,49 @@
+// Both bundled languages must cover every message.
+tasks.register('verifyLanguages') {
+    def folder = file('src/main/resources/assets/curvemeow/lang')
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def icons = file('src/main/resources/assets/curvemeow/textures/item')
+    def models = file('src/main/resources/assets/curvemeow/models/item')
+    inputs.dir(icons)
+    inputs.dir(models)
+    inputs.dir(folder)
+    inputs.files(sources)
+    doLast {
+        def parse = { name -> new groovy.json.JsonSlurper().parse(new File(folder, name + '.json'), 'UTF-8') }
+        def en = parse('en_us')
+        def zh = parse('zh_cn')
+        def palette = [] as Set
+        ['select','triangle','quad','erase','cut','add','template','voxel'].each { tool ->
+            def name = 'item.curvemeow.' + tool
+            assert en[name] && en[name+'.use'] && en[name+'.extra']
+            def icon = javax.imageio.ImageIO.read(new File(icons, tool+'.png'))
+            assert icon.width == 16 && icon.height == 16
+            def colors = icon.getRGB(0, 0, 16, 16, null, 0, 16).toSet()
+            assert colors.remove(0)
+            assert colors.size() in 1..2
+            assert colors.every { (it >>> 24) == 255 }
+            palette.addAll(colors)
+            def model = new groovy.json.JsonSlurper().parse(new File(models, tool+'.json'))
+            assert model.textures.layer0 == 'curvemeow:item/' + tool
+        }
+        assert palette.size() <= 2
+        println '8 item icons checked, opaque colors in set = ' + palette.size()
+        assert en.keySet() == zh.keySet()
+        def placeholders = { value ->
+            int i = 0
+            (value =~ /%(?:(\d+)\$)?s/).collect { match -> match[1] ? match[1].toInteger() : ++i }.sort()
+        }
+        en.each { key, text ->
+            assert text && zh[key]
+            assert placeholders(text) == placeholders(zh[key]) : key
+        }
+        def code = sources.files.collect { it.getText('UTF-8') }.join('\n')
+        assert !(code =~ /"[^"\n]*[\p{IsHan}]/) : 'Put Chinese UI text in zh_cn.json'
+        (code =~ /"((?:draft|history|template|geometry|mpd|edit|mode|panel|text|hud|state|preview|decal|voxel|reply|error|tool|settings)\.[a-z_]+)"/).each { match ->
+            assert en.containsKey('curvemeow.' + match[1]) : match[1]
+        }
+        assert !(en.values().join('') =~ /[\p{IsHan}]/)
+        println 'Curvemeow language checks passed (' + en.size() + ' keys)'
+    }
+}
+check.dependsOn verifyLanguages

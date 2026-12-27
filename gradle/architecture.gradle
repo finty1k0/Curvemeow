@@ -1,0 +1,44 @@
+// Inspect the classes built by this invocation, never stale jars in build/libs.
+tasks.register('architectureCheck') {
+    group = 'verification'
+    dependsOn classes
+    doLast {
+        def home = javaToolchains.compilerFor(java.toolchain).get().metadata.installationPath
+        def output = new ByteArrayOutputStream()
+        project.exec {
+            executable home.file('bin/jdeps').asFile
+            args '-q', '-verbose:class', '-filter:none', sourceSets.main.java.classesDirectory.get().asFile
+            standardOutput = output
+        }
+        def problems = [] as Set
+        def seen = [] as Set
+        // A layer can depend only on itself or the layers below it.
+        def order = ['diagnostic', 'geometry', 'collision', 'decoration', 'modeling', 'templates',
+                     'storage', 'editor', 'item', 'forge', 'sync', 'render', 'server', 'root', 'client', 'mixin']
+        def pure = ['diagnostic', 'geometry', 'collision', 'decoration', 'modeling', 'templates', 'storage', 'editor']
+        def prefix = 'io.finty.curvemeow.'
+        output.toString('UTF-8').eachLine { line ->
+            def pair = line.trim().split(/\s+/)
+            if (pair.size() < 3 || pair[1] != '->' || !pair[0].startsWith(prefix)) return
+            def from = pair[0].substring(prefix.length()).split(/\$/)[0]
+            if (!file('src/main/java/' + (prefix + from).replace('.', '/') + '.java').isFile()) return
+            seen << from
+            def target = pair[2].split(/\$/)[0]
+            def local = target.startsWith(prefix)
+            def to = local ? target.substring(prefix.length()) : target
+            def a = from.contains('.') ? from.tokenize('.')[0] : 'root'
+            def b = to.contains('.') ? to.tokenize('.')[0] : 'root'
+            def game = target.startsWith('net.minecraft') || target.startsWith('com.mojang.')
+            def edge = from + ' -> ' + to
+            // Published PathLines signatures include BlockPos and PathSelection.Profile.
+            def legacy = from == 'editor.PathLines' && to in [
+                'forge.Coordinates', 'forge.PathSelection', 'net.minecraft.core.BlockPos']
+            if (!legacy && ((a in pure && game) || (local && order.indexOf(a) < order.indexOf(b)) ||
+                    (local && !(b in order)) || !(a in order))) problems << edge
+        }
+        if (seen.empty) throw new GradleException('No production dependencies found')
+        if (problems) throw new GradleException('Architecture violations\n' + problems.sort().join('\n'))
+        logger.lifecycle("Verified dependencies of ${seen.size()} production classes")
+    }
+}
+check.dependsOn tasks.named('architectureCheck')

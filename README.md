@@ -59,6 +59,10 @@ New cross-block edits can retain a shared surface ID, integer world origin and o
 
 Region MPDs still contain complete per-block geometry. Optional `0 CM_SURFACE_1` and section-based `0 CM_SURFACE_2` comments store each region's share of the coverage with geometry checksums. Empty sets disappear on save. Missing or invalid links do not change the shape or collision. Existing worlds load without inferred links. Older versions can ignore the comments and lose them on resave.
 
+## Developer checks
+
+Use JDK 17. Run `./gradlew check` (`.\gradlew.bat check` on Windows) for regression tests and dependency checks without launching the game. Use `architectureCheck` to check dependencies alone.
+
 ---
 
 This code was written with AI assistance.

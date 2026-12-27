@@ -116,3 +116,7 @@ tasks.withType(Jar).configureEach {
     from(project.files('LICENSE.txt', 'NOTICE.txt')) { into 'META-INF' }
     from('licenses') { into 'META-INF/licenses' }
 }
+
+apply from: 'gradle/regression.gradle'
+apply from: 'gradle/languages.gradle'
+apply from: 'gradle/architecture.gradle'
