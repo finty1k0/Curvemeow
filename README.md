@@ -35,6 +35,8 @@ Pick both corners with the selection tool. You can move beyond render distance b
 
 Configure `[selection]` in the world's `serverconfig/curvemeow-server.toml`. The default `remoteAccess = "OWNER"` permits remote loading for the singleplayer owner in creative mode. Set `"CREATIVE"` to include other creative players or `"OFF"` to disable temporary loading. Each dimension defaults to 8 held target columns (`maxTickets`) and 2 new requests per tick (`ticketsPerTick`). The game may also load neighboring chunks.
 
+Add-ons can call [ChunkAccess.open()](src/main/java/io/finty/curvemeow/server/ChunkAccess.java) on the server thread. Retry acquisition on later ticks and close the handle on every exit. For a multi-column preview validate each loaded page with `BatchEdits.validatePage`, then check the entire plan with `validateGroups`. Use `submit` for placement.
+
 Press Esc to cancel a scan or a pending edit. Applied changes roll back in batches. Each commit creates one undo entry. Select the corners again and preview if another edit changed the blocks. If remote access is disabled and a job pauses, bring the affected chunks back into range. Geometry, memory and storage budgets still apply.
 
 ## Surface coverage

@@ -242,6 +242,23 @@ public final class BatchEdits {
         return result;
     }
 
+    /** Preflight a loaded page of a larger preview. Check the combined groups separately. */
+    public static void validatePage(ServerPlayer player, Plan page) {
+        require(page.before.size() <= MAX_TARGETS, "Oversized preview page");
+        validatePart(player, page, true);
+    }
+
+    /** Validate membership against storage once all pages have been assembled. */
+    public static void validateGroups(ServerPlayer player, Plan plan) {
+        var level = player.serverLevel();
+        require(
+                level.getServer().isSameThread()
+                        && plan.actor.equals(player.getUUID())
+                        && plan.dimension.equals(dim(level)),
+                "Player or dimension changed");
+        groups(level, plan);
+    }
+
     static void validatePart(ServerPlayer player, Plan plan) {
         validatePart(player, plan, false);
     }
@@ -480,6 +497,39 @@ public final class BatchEdits {
         var differences = current.restore(saved).after();
         if (!differences.isEmpty()) throw new Conflict(differences.keySet().iterator().next());
         return relink(history, saved, current) + relink(future, saved, current);
+    }
+
+    /**
+     * Reconnect verified pages of a trusted external restore after releasing the write lock. Both
+     * maps must come from read() in this player's dimension. Only entries whose full old content
+     * and revision match the history can move to the restored stamp. No chunk is loaded.
+     */
+    public int rebaseRestored(
+            ServerPlayer player,
+            String dimension,
+            Map<BlockPos, Snapshot> original,
+            Map<BlockPos, Snapshot> restored) {
+        EditHistory.checkWrite(player, owner);
+        require(
+                dimension.equals(dim(player.serverLevel()))
+                        && original.keySet().equals(restored.keySet()),
+                "Different snapshot scope");
+        original.forEach(
+                (pos, first) -> {
+                    var last = restored.get(pos);
+                    if (!pos.equals(first.stamp.pos())
+                            || !pos.equals(last.stamp.pos())
+                            || first.stamp.epoch() == 0
+                            || last.stamp.epoch() == 0
+                            || !first.state.block.equals(last.state.block)
+                            || !Objects.equals(first.state.group, last.state.group)
+                            || !Objects.equals(first.state.surface, last.state.surface)
+                            || !first.state.design.sameContent(last.state.design))
+                        throw new Conflict(pos);
+                });
+        var before = new EditSnapshot(dimension, player.getUUID(), original);
+        var after = new EditSnapshot(dimension, player.getUUID(), restored);
+        return relink(history, before, after) + relink(future, before, after);
     }
 
     private static int relink(

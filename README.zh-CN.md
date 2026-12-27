@@ -32,6 +32,8 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 
 在世界目录的 `serverconfig/curvemeow-server.toml` 中配置 `[selection]`。默认 `remoteAccess = "OWNER"` 允许创造模式的单人世界房主访问远处区块。`"CREATIVE"` 开放给其他创造模式玩家，`"OFF"` 关闭本模组的临时加载。默认每个维度同时持有至多 8 个目标区块柱（`maxTickets`），每刻新增至多 2 个（`ticketsPerTick`）。游戏还可能加载相邻区块。
 
+附加模组可在服务端线程用 [ChunkAccess.open()](src/main/java/io/finty/curvemeow/server/ChunkAccess.java) 申请临时加载。等待时下一刻重试，退出时关闭句柄。跨区块预览先用 `BatchEdits.validatePage` 逐页校验，再用 `validateGroups` 核对完整计划，写入用 `submit`。
+
 按 Esc 取消正在读取的选区或正在执行的编辑。已经写入的部分会分批回滚。一次提交对应一次撤销。遇到外部修改时请重新框选并预览。若关闭远程访问后任务暂停，请让相关区块恢复加载。几何复杂度、内存和存储预算仍然有效。
 
 ## 曲面覆盖索引

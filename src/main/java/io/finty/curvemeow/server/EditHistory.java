@@ -52,8 +52,10 @@ public final class EditHistory {
             for (var e : previous.cells().entrySet()) {
                 var p = e.getKey();
                 var replacement = current.cells().get(p);
-                if (replacement.equals(e.getValue()) || !e.getValue().equals(after.cells().get(p)))
-                    continue;
+                var expected = after.cells().get(p);
+                if (replacement.equals(e.getValue())
+                        || expected == null
+                        || !expected.matchesReload(e.getValue())) continue;
                 if (cells == null) cells = new HashMap<>(after.cells());
                 cells.put(p, replacement);
             }

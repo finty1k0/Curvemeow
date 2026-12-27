@@ -20,7 +20,7 @@ import java.util.*;
  * not ready. Tickets never force ticking, and only our own ticket is ever removed.
  */
 @Mod.EventBusSubscriber(modid = "curvemeow")
-final class ChunkWindow implements AutoCloseable {
+final class ChunkWindow implements ChunkAccess {
     private static final TicketType<ChunkPos> TYPE =
             TicketType.create("curvemeow_selection", Comparator.comparingLong(ChunkPos::toLong));
     private static final Map<ServerLevel, Pool> pools = new IdentityHashMap<>();
@@ -68,7 +68,8 @@ final class ChunkWindow implements AutoCloseable {
                 && Cells.of(level).epoch(at.toLong()) != 0;
     }
 
-    boolean acquire(ServerPlayer player, BlockPos target) {
+    @Override
+    public boolean acquire(ServerPlayer player, BlockPos target) {
         var world = player.serverLevel();
         if (!world.getServer().isSameThread())
             throw new IllegalStateException("Server thread required");

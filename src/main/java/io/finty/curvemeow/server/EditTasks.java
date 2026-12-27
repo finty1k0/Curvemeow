@@ -89,6 +89,9 @@ public final class EditTasks {
         Progress info();
 
         void tick(ServerPlayer p, boolean cancel);
+
+        /** Called on the server thread after the external writer has released the queue. */
+        default void finished(ServerPlayer player) {}
     }
 
     public static UUID submitExternal(ServerPlayer p, External task) {
@@ -173,7 +176,13 @@ public final class EditTasks {
                 q.paused = info.state().equals("paused");
                 if (info.done()) {
                     q.finished.put(info.id(), info);
+                    var finished = q.external;
                     q.external = null;
+                    try {
+                        finished.finished(p);
+                    } catch (RuntimeException failure) {
+                        LogUtils.getLogger().error("External edit callback failed", failure);
+                    }
                     if (q.finished.size() > 32)
                         q.finished.remove(q.finished.keySet().iterator().next());
                 }
