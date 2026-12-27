@@ -41,6 +41,28 @@ public final class Edits {
         Reply reply;
         try {
             check(player.isCreative() && dim(l).equals(r.dimension()), "edit.mode");
+            if (r.action() == Action.UNDO || r.action() == Action.VOLUME_UNDO) {
+                try {
+                    if (EditorUndo.handle(player))
+                        return new Reply(
+                                r.id(),
+                                r.dimension(),
+                                Messages.text("reply.undo"),
+                                Status.OK,
+                                null,
+                                0,
+                                List.of());
+                } catch (RuntimeException failure) {
+                    return new Reply(
+                            r.id(),
+                            r.dimension(),
+                            Messages.text("edit.undo"),
+                            Status.REJECTED,
+                            null,
+                            0,
+                            List.of());
+                }
+            }
             if ((r.action() == Action.DECAL && r.targets().size() > 1)
                     || r.action() == Action.VOLUME_CUT
                     || r.action() == Action.VOLUME_ADD

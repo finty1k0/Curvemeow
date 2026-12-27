@@ -61,7 +61,7 @@ Region MPDs still contain complete per-block geometry. Optional `0 CM_SURFACE_1`
 
 ## Developer checks
 
-Use JDK 17. Run `./gradlew check` (`.\gradlew.bat check` on Windows) for regression tests and dependency checks without launching the game. Use `architectureCheck` to check dependencies alone.
+Use JDK 17. Run `./gradlew check` (`.\gradlew.bat check` on Windows) for regression tests and dependency checks without launching the game. Use `architectureCheck` to check dependencies alone. Run `./gradlew runGameTestServer` for the Forge undo dispatch test in an isolated world under `build/gameTest`.
 
 ---
 

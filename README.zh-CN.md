@@ -58,7 +58,7 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 
 ## 开发验证
 
-使用 JDK 17。运行 `./gradlew check`（Windows 用 `.\gradlew.bat check`）即可执行回归测试和依赖检查，无需启动游戏。只检查依赖时运行 `architectureCheck`。
+使用 JDK 17。运行 `./gradlew check`（Windows 用 `.\gradlew.bat check`）即可执行回归测试和依赖检查，无需启动游戏。只检查依赖时运行 `architectureCheck`。运行 `./gradlew runGameTestServer` 可在 `build/gameTest` 下的独立世界验证 Forge 撤销分发。
 
 ---
 

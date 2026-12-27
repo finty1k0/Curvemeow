@@ -14,6 +14,13 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output + configurations.testCompileClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.testRuntimeClasspath
+    }
+}
+
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
 
@@ -35,6 +42,14 @@ minecraft {
         }
 
         client {}
+
+        gameTestServer {
+            workingDirectory layout.buildDirectory.dir('gameTest').get().asFile
+            property 'forge.enabledGameTestNamespaces', mod_id
+            mods {
+                "${mod_id}" { source sourceSets.gameTest }
+            }
+        }
 
         server {
             args '--nogui'
