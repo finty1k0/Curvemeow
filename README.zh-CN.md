@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 [English](README.md) · 简体中文
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.4 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.5 · [LGPL-3.0-only](LICENSE.txt) · [第三方声明](NOTICE.txt)
 
 Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支持单个方块和跨方块的整体切补。
 
@@ -26,7 +26,7 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 
 ## 曲面渲染
 
-0.6.4 使用通信协议 9，客户端和服务端都要更新。存档仍以每格的实际形状为准。客户端在后台解析二进制几何和碰撞体，按帧依次应用。曲面共用控制网格，16³ 区段独立构建。只在同一区段内去除完整重合的内部面，按方块采样光照和纹理。加载中、独立编辑和无有效索引的方块可用原模型渲染。
+0.6.5 使用通信协议 9，客户端和服务端都要更新。存档仍以每格的实际形状为准。客户端在后台解析二进制几何和碰撞体，按帧依次应用。曲面共用控制网格，16³ 区段独立构建。只在同一区段内去除完整重合的内部面，按方块采样光照和纹理。加载中、独立编辑和无有效索引的方块可用原模型渲染。
 
 附加模组可通过 `ClientGeometry.section` 查询不可变区段，通过 `SectionGeometry.build` 从本地快照构建，使用 `CarvedModel.faces` 获取当前材质的面片。资源重载后请重新获取材质。
 
@@ -58,7 +58,7 @@ Curvemeow 是一个在 Minecraft 创造模式下修改方块形状的 Mod，支�
 
 ## 附加模组接口
 
-附加模组请使用 `EditorUndo.register` 接入共享撤销，并改用 `render.PathLines` 绘制折线。请使用 0.6.4 重新编译，网格设置、坐标转换、材质判断和方块版本分别使用 `SnapGrid`、`Coordinates`、`Materials` 和 `BatchEdits.Snapshot.stamp()`。
+附加模组请使用 `EditorUndo.register` 接入共享撤销，并改用 `render.PathLines` 绘制折线。请使用 0.6.5 重新编译，网格设置、坐标转换、材质判断和方块版本分别使用 `SnapGrid`、`Coordinates`、`Materials` 和 `BatchEdits.Snapshot.stamp()`。
 
 ## 开发验证
 

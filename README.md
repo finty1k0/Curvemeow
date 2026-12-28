@@ -4,7 +4,7 @@ Curve Mesh Overlay Workspace
 
 English · [简体中文](README.zh-CN.md)
 
-Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.4 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
+Minecraft Java 1.20.1 · Forge 47.x · Beta 0.6.5 · [LGPL-3.0-only](LICENSE.txt) · [Third-party notices](NOTICE.txt)
 
 Curvemeow is a Minecraft mod for cutting and filling individual blocks or an entire selection in Creative mode.
 
@@ -29,7 +29,7 @@ The decal and the base material share one surface, leaving the shape and collisi
 
 ## Surface rendering
 
-Update both sides to 0.6.4 for protocol 9. Saved cell geometries remain authoritative. The client decodes geometry and collision hulls in the background and applies updates in order across frames. Shared control nets feed independent 16³ render sections. Only matching interior walls in one section are discarded. Lighting and texture sampling stay local to each block. The original block model covers missing indices, independent edits and pending sections.
+Update both sides to 0.6.5 for protocol 9. Saved cell geometries remain authoritative. The client decodes geometry and collision hulls in the background and applies updates in order across frames. Shared control nets feed independent 16³ render sections. Only matching interior walls in one section are discarded. Lighting and texture sampling stay local to each block. The original block model covers missing indices, independent edits and pending sections.
 
 Add-ons can query immutable sections through `ClientGeometry.section`, build a section from a local snapshot with `SectionGeometry.build` and obtain textured quads through `CarvedModel.faces`. Resolve materials again after resource reload.
 
@@ -61,7 +61,7 @@ Region MPDs still contain complete per-block geometry. Optional `0 CM_SURFACE_1`
 
 ## Add-on API
 
-Add-ons should use `EditorUndo.register` for shared undo and `render.PathLines` for path guides. Rebuild against 0.6.4 using `SnapGrid`, `Coordinates`, `Materials` and `BatchEdits.Snapshot.stamp()` for grid settings, coordinates, materials and cell versions.
+Add-ons should use `EditorUndo.register` for shared undo and `render.PathLines` for path guides. Rebuild against 0.6.5 using `SnapGrid`, `Coordinates`, `Materials` and `BatchEdits.Snapshot.stamp()` for grid settings, coordinates, materials and cell versions.
 
 ## Developer checks
 
