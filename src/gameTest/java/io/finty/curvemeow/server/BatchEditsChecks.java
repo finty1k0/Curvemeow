@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.gametest.*;
 
 import java.util.*;
@@ -126,5 +127,41 @@ public final class BatchEditsChecks {
                             "mixed replay failed");
                     test.succeed();
                 });
+    }
+
+    @GameTest(template = "empty")
+    public static void externalQueue(GameTestHelper test) {
+        var player = player(test);
+        var id = UUID.randomUUID();
+        var calls = new ArrayList<String>();
+        EditTasks.submitExternal(
+                player,
+                new EditTasks.External() {
+                    String state = "applying";
+
+                    public EditTasks.Progress info() {
+                        return new EditTasks.Progress(id, state, 1, 0, 0, 1, null);
+                    }
+
+                    public void tick(ServerPlayer p, boolean cancel) {
+                        calls.add(cancel ? "cancel" : "tick");
+                        state = cancel ? "cancelled" : "paused";
+                    }
+
+                    public void finished(ServerPlayer p) {
+                        if (!EditTasks.busy(p) && EditTasks.control(p, id, "get").done())
+                            calls.add("released");
+                    }
+                });
+        var end = new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player);
+        EditEvents.tick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        test.assertTrue(calls.isEmpty(), "External task ran before tick end");
+        EditEvents.tick(end);
+        EditEvents.tick(end);
+        test.assertTrue(calls.equals(List.of("tick")), "Pause did not hold the task");
+        EditTasks.control(player, id, "cancel");
+        EditEvents.tick(end);
+        test.assertTrue(calls.equals(List.of("tick", "cancel", "released")), "Callback order");
+        test.succeed();
     }
 }

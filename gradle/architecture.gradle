@@ -37,6 +37,9 @@ tasks.register('architectureCheck') {
             if (from in ['server.BatchExecutor', 'server.BatchValidation'] &&
                     to in ['server.BatchHistory', 'server.EditTasks']) problems << edge
             if (from == 'server.BatchValidation' && to in ['server.BatchExecutor', 'server.WorldSync']) problems << edge
+            // Only EditEvents drives both queues. Selection jobs can submit writes, never vice versa.
+            if (from == 'server.EditTasks' && (to == 'server.VolumeJobs' ||
+                    target.startsWith('net.minecraftforge.event.'))) problems << edge
             if (from == 'client.EditSession' && to == 'client.Tool') problems << edge
             if (a in pure && (game || (local && !(b in pure)))) problems << edge
             if (!(a in order) || (local && (!(b in order) || order.indexOf(a) < order.indexOf(b)))) problems << edge

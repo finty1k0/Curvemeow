@@ -7,10 +7,6 @@ import io.finty.curvemeow.server.BatchEdits.*;
 
 import net.minecraft.core.*;
 import net.minecraft.server.level.*;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
 import java.io.*;
 import java.nio.file.*;
@@ -19,7 +15,6 @@ import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /** World writes and history changes run only at the end of a server tick. */
-@Mod.EventBusSubscriber(modid = "curvemeow")
 public final class EditTasks {
     public record Progress(
             UUID id,
@@ -139,31 +134,8 @@ public final class EditTasks {
         q.checked = true;
     }
 
-    @SubscribeEvent
-    public static void tick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
-        VolumeJobs.tick(p);
-        advance(p);
-    }
-
-    @SubscribeEvent
-    public static void logout(
-            net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) VolumeJobs.leave(player);
-    }
-
-    @SubscribeEvent
-    public static void changeDimension(
-            net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) VolumeJobs.leave(player);
-    }
-
-    @SubscribeEvent
-    public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel l) {
-            levels.remove(l);
-            VolumeJobs.unload(l);
-        }
+    static void unload(ServerLevel level) {
+        levels.remove(level);
     }
 
     static void advance(ServerPlayer p) {

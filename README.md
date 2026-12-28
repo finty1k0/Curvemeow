@@ -65,7 +65,7 @@ Add-ons should use `EditorUndo.register` for shared undo and `render.PathLines` 
 
 ## Developer checks
 
-Use JDK 17. Run `./gradlew check` (`.\gradlew.bat check` on Windows) for regression tests and dependency checks without launching the game. Use `architectureCheck` to check dependencies alone. Run `./gradlew runGameTestServer` for the Forge undo dispatch test in an isolated world under `build/gameTest`.
+Use JDK 17. Run `./gradlew check` (`.\gradlew.bat check` on Windows) for regression tests and dependency checks without launching the game. Use `architectureCheck` to check dependencies alone. Run `./gradlew runGameTestServer` to test Forge undo dispatch, batch history and the pause, cancellation and completion of external tasks in an isolated world under `build/gameTest`.
 
 ---
 
