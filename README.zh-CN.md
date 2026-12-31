@@ -1,5 +1,7 @@
 # Curvemeow
 
+<img align="right" src="images/2101.png" width="220" alt="Curvemeow 看板娘">
+
 Curve Mesh Overlay Workspace
 
 [English](README.md) · 简体中文
